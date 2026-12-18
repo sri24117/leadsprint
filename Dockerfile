@@ -17,8 +17,10 @@ COPY tsconfig.json tsconfig.base.json ./
 COPY lib ./lib
 COPY artifacts ./artifacts
 COPY scripts ./scripts
-# npm ci: install exactly what package-lock.json says, or fail.
-RUN npm ci --no-audit --no-fund
+# npm ci: install exactly what package-lock.json says, or fail. --include=dev
+# because Coolify may pass NODE_ENV=production as a build arg, which would
+# otherwise skip TypeScript, Vite and esbuild.
+RUN npm ci --include=dev --no-audit --no-fund
 
 FROM deps AS build
 ARG VITE_LEADSPRINT_DEMO_AUTH=false
