@@ -4,26 +4,34 @@ import {
   QueryClientProvider,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ClerkProvider, SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
+import { ClerkProvider, OrganizationSwitcher, SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import {
   AlertTriangle,
   BarChart3,
+  Bot,
+  Building2,
   CalendarDays,
-  Compass,
+  ChevronsUpDown,
+  CreditCard,
+  Globe,
   LayoutDashboard,
   LogOut,
   Menu,
   PhoneCall,
+  Plus,
   Settings,
   ShieldCheck,
+  Users,
   UsersRound,
+  Webhook,
   X,
   type LucideIcon,
 } from "lucide-react";
 import {
   getGetAuthMeQueryKey,
+  setActiveBusinessId,
   useGetAuthMe,
 } from "@workspace/api-client-react";
 import {
@@ -45,6 +53,13 @@ import AppointmentsPage from "@/pages/appointments";
 import ReportsPage from "@/pages/reports";
 import SettingsPage from "@/pages/settings";
 import ContactsPage from "@/pages/contacts";
+import TeamsPage from "@/pages/teams";
+import BillingPage from "@/pages/billing";
+import IntegrationsPage from "@/pages/integrations";
+import BusinessesPage from "@/pages/businesses";
+import AgentsPage from "@/pages/agents";
+import LandingPage from "@/pages/landing";
+import { useBusinesses } from "@/lib/multiBusinessApi";
 
 const queryClient = new QueryClient();
 
@@ -74,9 +89,19 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
+    label: "Agents & Stack",
+    items: [
+      { href: "/workspace/businesses", label: "Businesses", icon: Building2 },
+      { href: "/workspace/agents", label: "AI Agents", icon: Bot },
+      { href: "/workspace/integrations", label: "Integrations", icon: Webhook },
+    ],
+  },
+  {
     label: "Manage",
     items: [
       { href: "/workspace/contacts", label: "Contacts", icon: UsersRound },
+      { href: "/workspace/team", label: "Team & Roles", icon: Users },
+      { href: "/workspace/billing", label: "Billing & Caps", icon: CreditCard },
     ],
   },
   {
@@ -88,6 +113,7 @@ const navGroups: NavGroup[] = [
 ];
 
 const utilityItems: NavItem[] = [
+  { href: "/product", label: "Product & Pricing", icon: Globe },
   { href: "/workspace/business-settings", label: "Settings", icon: Settings },
 ];
 
@@ -133,6 +159,31 @@ const pageMeta: Record<
     title: "Reports",
     description: "A grounded view of your weekly operation.",
   },
+  "/workspace/businesses": {
+    eyebrow: "Portfolio",
+    title: "Businesses",
+    description: "Switch between isolated client businesses or launch a new workspace from an industry blueprint.",
+  },
+  "/workspace/agents": {
+    eyebrow: "Voice AI",
+    title: "AI Agents Studio",
+    description: "Configure per-business AI voice agents, scripts, provider bindings, and lead-source routing.",
+  },
+  "/workspace/integrations": {
+    eyebrow: "Agents & Stack",
+    title: "Integrations & Agent Connectors",
+    description: "Connect voice AI engines, calendars, CRMs, field-service apps, and signed lead-source webhooks per business.",
+  },
+  "/workspace/team": {
+    eyebrow: "Manage",
+    title: "Team & Roles",
+    description: "Workspace members, invitations, and role-based permissions.",
+  },
+  "/workspace/billing": {
+    eyebrow: "Manage",
+    title: "Billing & Usage Caps",
+    description: "Monthly voice minute metering, hard caps, and Stripe subscription plans.",
+  },
 };
 
 // Local development shortcut
@@ -173,11 +224,96 @@ function DemoAuthBanner() {
   if (!DEMO_AUTH) return null;
   return (
     <div
-      className="flex items-center justify-center gap-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--accent))/0.10] px-4 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[hsl(var(--primary))]"
+      className="flex items-center justify-center gap-2 border-b border-[hsl(var(--border))] bg-[hsl(var(--accent))/0.10] px-4 py-1.5 text-center text-xs font-semibold tracking-wide text-[hsl(var(--primary))]"
       data-testid="banner-demo-auth"
     >
-      <ShieldCheck size={13} /> BoomiSolutions Demo Workspace — Local
+      <ShieldCheck size={13} /> LeadSprint Demo Workspace — Local
       environment active
+    </div>
+  );
+}
+
+function BusinessWorkspaceSwitcher({ activeName, activeId }: { activeName: string; activeId?: string }) {
+  const [open, setOpen] = useState(false);
+  const [, setLocation] = useLocation();
+  const qc = useQueryClient();
+  const businessesQuery = useBusinesses();
+  const list = businessesQuery.data?.businesses ?? [];
+
+  const handleSelect = (businessId: string) => {
+    setOpen(false);
+    if (businessId === activeId) return;
+    setActiveBusinessId(businessId);
+    qc.clear();
+  };
+
+  return (
+    <div className="relative mt-4 px-1" data-testid="business-switcher">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[hsl(var(--sidebar-border))] bg-[hsl(var(--card))] px-2.5 py-2 text-left transition-colors hover:bg-[hsl(var(--muted))/0.6]"
+        data-testid="button-business-switcher"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[hsl(var(--primary))/0.12] text-[hsl(var(--primary))]">
+            <Building2 size={13} />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-bold text-[hsl(var(--foreground))]">
+              {activeName || "Workspace"}
+            </p>
+            <p className="truncate text-xs text-[hsl(var(--muted-foreground))]">
+              {list.length > 1 ? `${list.length} businesses` : "Switch or add business"}
+            </p>
+          </div>
+        </div>
+        <ChevronsUpDown size={13} className="shrink-0 text-[hsl(var(--muted-foreground))]" />
+      </button>
+
+      {open && (
+        <div className="absolute left-1 right-1 z-40 mt-1.5 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-1.5 shadow-lg">
+          <p className="px-2 py-1 text-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+            Switch Business
+          </p>
+          <div className="max-h-56 space-y-0.5 overflow-y-auto">
+            {list.map((biz) => {
+              const selected = biz.id === activeId;
+              return (
+                <button
+                  key={biz.id}
+                  type="button"
+                  onClick={() => handleSelect(biz.id)}
+                  data-testid={`switcher-option-${biz.id}`}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
+                    selected
+                      ? "bg-[hsl(var(--primary))/0.10] font-bold text-[hsl(var(--primary))]"
+                      : "font-medium text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]"
+                  }`}
+                >
+                  <span className="truncate">{biz.name}</span>
+                  <span className="shrink-0 text-xs text-[hsl(var(--muted-foreground))]">
+                    {biz.active_agent_count} AI
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-1 border-t border-[hsl(var(--border))] pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setLocation("/workspace/businesses");
+              }}
+              className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-[hsl(var(--primary))] hover:bg-[hsl(var(--muted))]"
+              data-testid="button-switcher-manage-businesses"
+            >
+              <Plus size={12} /> Manage or add business
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -188,6 +324,7 @@ function Shell({ children, session }: { children: ReactNode; session: any }) {
   const signOutAction = useSignOutAction();
   const meta = pageMeta[location] ?? pageMeta["/workspace"];
   const user = session?.user;
+  const business = session?.business;
   const handleSignOut = () =>
     signOutAction(basePath || "/").then(() => setLocation("/"));
 
@@ -212,7 +349,7 @@ function Shell({ children, session }: { children: ReactNode; session: any }) {
               </div>
             </div>
             <span className="text-sm font-bold tracking-tight">
-              BoomiSolutions
+              LeadSprint
             </span>
           </Link>
           <button
@@ -223,6 +360,28 @@ function Shell({ children, session }: { children: ReactNode; session: any }) {
             <X size={18} />
           </button>
         </div>
+
+        <BusinessWorkspaceSwitcher
+          activeName={business?.name || "Workspace"}
+          activeId={business?.id}
+        />
+
+        {!DEMO_AUTH && (
+          <div className="mt-2 px-1" data-testid="clerk-org-switcher">
+            <OrganizationSwitcher
+              hidePersonal={false}
+              afterSelectOrganizationUrl={`${basePath}/workspace`}
+              afterCreateOrganizationUrl={`${basePath}/workspace`}
+              appearance={{
+                elements: {
+                  rootBox: "w-full",
+                  organizationSwitcherTrigger:
+                    "w-full justify-between rounded-lg border border-[hsl(var(--sidebar-border))] px-2.5 py-1.5 text-xs font-semibold",
+                },
+              }}
+            />
+          </div>
+        )}
 
         <nav
           className="mt-6 min-h-0 flex-1 space-y-2 overflow-y-auto px-1"
@@ -235,7 +394,7 @@ function Shell({ children, session }: { children: ReactNode; session: any }) {
             >
               <h2
                 id={`nav-group-${group.label.toLowerCase().replaceAll(" ", "-")}`}
-                className="px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]"
+                className="px-3 text-xs font-semibold uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]"
               >
                 {group.label}
               </h2>
@@ -306,14 +465,14 @@ function Shell({ children, session }: { children: ReactNode; session: any }) {
           </div>
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[hsl(var(--muted))] font-mono text-xs font-bold text-[hsl(var(--muted-foreground))]">
-              {initials(user?.name || "Sruthi")}
+              {initials(user?.name || "Operator")}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-[hsl(var(--foreground))]">
-                {user?.name || "sruthi"}
+                {user?.name || "Operator"}
               </p>
-              <p className="truncate text-[10px] text-[hsl(var(--muted-foreground))] font-mono">
-                Operator
+              <p className="truncate text-xs text-[hsl(var(--muted-foreground))] font-mono capitalize">
+                {user?.role || "Operator"}
               </p>
             </div>
             <button
@@ -350,7 +509,7 @@ function Shell({ children, session }: { children: ReactNode; session: any }) {
               <Menu size={18} />
             </button>
             <div className="ml-3 flex flex-col">
-              <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]">
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]">
                 {meta.eyebrow}
               </p>
               <p className="text-sm font-semibold tracking-tight text-[hsl(var(--foreground))]">
@@ -406,66 +565,8 @@ function AuthSkeleton() {
   );
 }
 
-function LandingPage() {
-  return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[hsl(var(--background))] px-5 py-12">
-      <div className="grid w-full max-w-[1050px] gap-10 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-7 md:grid-cols-[1.15fr_0.85fr] md:p-10">
-        <div className="flex flex-col justify-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[hsl(var(--primary))] font-mono text-sm font-bold text-[hsl(var(--primary-foreground))]">
-            LS
-          </div>
-          <p className="mt-10 text-[10px] font-bold uppercase tracking-[.22em] text-[hsl(var(--muted-foreground))]">
-            Lead response engine
-          </p>
-          <h1 className="mt-3 max-w-xl text-4xl font-bold tracking-[-.06em] sm:text-5xl">
-            Turn every enquiry into a human-ready handoff.
-          </h1>
-          <p className="mt-5 max-w-lg text-base leading-7 text-[hsl(var(--muted-foreground))]">
-            A policy-first operator console for real-estate teams running US and
-            India market profiles.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              href="/sign-in"
-              className="inline-flex items-center justify-center rounded-lg bg-[hsl(var(--primary))] px-4 py-3 text-sm font-bold text-[hsl(var(--primary-foreground))] hover:bg-[hsl(var(--primary))/90]"
-              data-testid="link-sign-in"
-            >
-              Sign in to workspace
-            </Link>
-            <Link
-              href="/sign-up"
-              className="inline-flex items-center justify-center rounded-lg border border-[hsl(var(--border))] px-4 py-3 text-sm font-bold text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]"
-              data-testid="link-sign-up"
-            >
-              Create workspace
-            </Link>
-          </div>
-        </div>
-        <div className="rounded-xl bg-[hsl(var(--primary))] p-6 text-[hsl(var(--primary-foreground))] md:p-10">
-          <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[hsl(var(--primary-foreground))]/80">
-            Built for the moment after the form fill
-          </p>
-          <div className="mt-8 space-y-5">
-            {[
-              "Qualify with approved language",
-              "Escalate when a human is needed",
-              "Book only verified appointments",
-            ].map((item, index) => (
-              <div
-                key={item}
-                className="flex items-start gap-3 border-t border-[hsl(var(--primary-foreground))/0.12] pt-5"
-              >
-                <span className="font-mono text-xs text-[hsl(var(--primary-foreground))/80]">
-                  0{index + 1}
-                </span>
-                <p className="text-sm font-semibold leading-6">{item}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+function ProductShowcaseRoute() {
+  return <LandingPage demoMode={DEMO_AUTH} />;
 }
 
 function AuthError({ error }: { error?: unknown }) {
@@ -489,7 +590,7 @@ function AuthError({ error }: { error?: unknown }) {
           Try again or sign out.
         </p>
         {rawErr && (
-          <div className="mt-4 rounded-lg bg-[hsl(var(--muted))/0.8] p-3 text-left font-mono text-[11px] text-[hsl(var(--muted-foreground))] break-words">
+          <div className="mt-4 rounded-lg bg-[hsl(var(--muted))/0.8] p-3 text-left font-mono text-xs text-[hsl(var(--muted-foreground))] break-words">
             {String(rawErr)}
           </div>
         )}
@@ -614,6 +715,11 @@ function WorkspaceRoute() {
           <Route path="/workspace/appointments" component={AppointmentsPage} />
           <Route path="/workspace/business-settings" component={SettingsPage} />
           <Route path="/workspace/reports" component={ReportsPage} />
+          <Route path="/workspace/businesses" component={BusinessesPage} />
+          <Route path="/workspace/agents" component={AgentsPage} />
+          <Route path="/workspace/integrations" component={IntegrationsPage} />
+          <Route path="/workspace/team" component={TeamsPage} />
+          <Route path="/workspace/billing" component={BillingPage} />
           <Route component={NotFound} />
         </Switch>
       </AuthGate>
@@ -651,42 +757,42 @@ const clerkAppearance = {
     logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
   },
   variables: {
-    colorPrimary: "#6d5df7",
-    colorForeground: "#11111c",
-    colorMutedForeground: "#71717a",
-    colorDanger: "#e45749",
-    colorBackground: "#fafafa",
-    colorInput: "#e5e5e5",
-    colorInputForeground: "#11111c",
-    colorNeutral: "#d4d4d4",
+    colorPrimary: "#347f9b",
+    colorForeground: "#142b36",
+    colorMutedForeground: "#607681",
+    colorDanger: "#d6383e",
+    colorBackground: "#ffffff",
+    colorInput: "#d5e3e8",
+    colorInputForeground: "#142b36",
+    colorNeutral: "#d5e3e8",
     fontFamily: "Inter, sans-serif",
     borderRadius: "0.5rem",
   },
   elements: {
     rootBox: "w-full flex justify-center",
-    cardBox: "bg-[#fafafa] rounded-xl w-[440px] max-w-full overflow-hidden",
+    cardBox: "bg-[#ffffff] rounded-xl w-[440px] max-w-full overflow-hidden",
     card: "!shadow-none !border-0 !bg-transparent !rounded-none",
     footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
-    headerTitle: "text-[#11111c]",
-    headerSubtitle: "text-[#71717a]",
-    socialButtonsBlockButtonText: "text-[#11111c]",
-    formFieldLabel: "text-[#11111c]",
-    footerActionLink: "text-[#6d5df7]",
-    footerActionText: "text-[#71717a]",
-    dividerText: "text-[#71717a]",
-    identityPreviewEditButton: "text-[#6d5df7]",
-    formFieldSuccessText: "text-[#2f6b49]",
-    alertText: "text-[#e45749]",
+    headerTitle: "text-[#142b36]",
+    headerSubtitle: "text-[#607681]",
+    socialButtonsBlockButtonText: "text-[#142b36]",
+    formFieldLabel: "text-[#142b36]",
+    footerActionLink: "text-[#347f9b]",
+    footerActionText: "text-[#607681]",
+    dividerText: "text-[#607681]",
+    identityPreviewEditButton: "text-[#347f9b]",
+    formFieldSuccessText: "text-[#23875b]",
+    alertText: "text-[#d6383e]",
     logoBox: "mb-4",
     logoImage: "h-10 w-10 rounded-xl",
-    socialButtonsBlockButton: "border-[#d4d4d4] bg-white hover:bg-[#f4f4f5]",
-    formButtonPrimary: "bg-[#6d5df7] hover:bg-[#5b48d9]",
-    formFieldInput: "border-[#d4d4d4] bg-white text-[#11111c]",
+    socialButtonsBlockButton: "border-[#d5e3e8] bg-white hover:bg-[#edf5f7]",
+    formButtonPrimary: "bg-[#347f9b] hover:bg-[#5b48d9]",
+    formFieldInput: "border-[#d5e3e8] bg-white text-[#142b36]",
     footerAction: "bg-transparent",
-    dividerLine: "bg-[#d4d4d4]",
+    dividerLine: "bg-[#d5e3e8]",
     alert: "border-[#f9d6d3] bg-[#fdf4f1]",
-    otpCodeFieldInput: "border-[#d4d4d4] bg-white text-[#11111c]",
-    formFieldRow: "text-[#11111c]",
+    otpCodeFieldInput: "border-[#d5e3e8] bg-white text-[#142b36]",
+    formFieldRow: "text-[#142b36]",
     main: "bg-transparent",
   },
 };
@@ -694,6 +800,7 @@ const clerkAppearance = {
 function Router() {
   return (
     <Switch>
+      <Route path="/product" component={ProductShowcaseRoute} />
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
       <Route path="/" component={HomeRoute} />

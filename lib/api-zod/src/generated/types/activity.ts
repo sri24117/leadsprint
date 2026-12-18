@@ -12,5 +12,9 @@ export interface Activity {
   type: ActivityType;
   title: string;
   detail: string;
+  /** @nullable */
+  resolved_at: string | null;
+  /** @nullable */
+  resolved_by: string | null;
   created_at: string;
 }

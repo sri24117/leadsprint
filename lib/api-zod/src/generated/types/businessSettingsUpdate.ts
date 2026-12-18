@@ -9,12 +9,19 @@ import type { BusinessSettingsUpdateMarket } from './businessSettingsUpdateMarke
 import type { VerticalId } from './verticalId';
 
 export interface BusinessSettingsUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name?: string;
   market?: BusinessSettingsUpdateMarket;
   timezone?: string;
   transfer_number?: string;
   project_name?: string;
   approved_faq?: string;
   qualification_questions?: string[];
+  /** @maxLength 2000 */
+  escalation_rules?: string;
   recording_disclosure?: boolean;
   ai_disclosure?: boolean;
   quiet_hours?: string;
@@ -39,4 +46,36 @@ export interface BusinessSettingsUpdate {
      * @nullable
      */
   pricing_policy?: string | null;
+  /** @maxLength 40 */
+  phone_number?: string;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  outbound_from_number?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  retell_agent_id?: string | null;
+  /**
+     * @maxLength 256
+     * @nullable
+     */
+  retell_api_key?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  cal_event_type_id?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  cal_booking_url?: string | null;
+  /**
+     * @maxLength 256
+     * @nullable
+     */
+  cal_api_key?: string | null;
 }

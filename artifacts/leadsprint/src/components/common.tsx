@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import React, { useEffect, useId, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import {
   AlertTriangle,
@@ -141,7 +141,7 @@ export function StatusBadge({
   }
 
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ${toneClass} ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wider ${toneClass} ${className}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
       {label || status}
     </span>
@@ -150,7 +150,7 @@ export function StatusBadge({
 
 export function Badge({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider bg-[var(--prise-surface-soft,#edf5f7)] text-[var(--prise-text-secondary,#607681)] border border-[var(--prise-border,#d5e3e8)] ${className}`}>
+    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wider bg-[var(--prise-surface-soft,#edf5f7)] text-[var(--prise-text-secondary,#607681)] border border-[var(--prise-border,#d5e3e8)] ${className}`}>
       {children}
     </span>
   );
@@ -209,7 +209,7 @@ export function ConsentBadge({ status, unknownLabel = 'Consent unknown' }: { sta
 export function Info({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--prise-text-secondary,#607681)]">{label}</p>
+      <p className="text-xs font-bold uppercase tracking-wider text-[var(--prise-text-secondary,#607681)]">{label}</p>
       <p className="mt-1 truncate font-medium text-[var(--prise-text,#142b36)]">{value}</p>
     </div>
   );
@@ -342,9 +342,21 @@ export function Drawer({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const titleId = useId();
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
   if (!isOpen) return null;
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
       className="fixed inset-0 z-50 flex justify-end bg-[rgba(18,54,69,0.35)] backdrop-blur-sm transition-opacity"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -353,13 +365,15 @@ export function Drawer({
       <div className="flex h-full w-full max-w-xl flex-col bg-[var(--prise-surface,#ffffff)] border-l border-[var(--prise-border,#d5e3e8)] shadow-[var(--shadow-floating,0_18px_50px_rgb(18_54_69_/_16%))] animate-in slide-in-from-right duration-300">
         <div className="flex items-center justify-between border-b border-[var(--prise-border,#d5e3e8)] px-6 py-5">
           <div>
-            <h2 className="text-lg font-bold text-[var(--prise-text,#142b36)]">{title}</h2>
+            <h2 id={titleId} className="text-lg font-bold text-[var(--prise-text,#142b36)]">{title}</h2>
             {description && (
               <p className="mt-0.5 text-xs text-[var(--prise-text-secondary,#607681)]">{description}</p>
             )}
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
+            autoFocus
             className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--prise-text-secondary,#607681)] hover:bg-[var(--prise-surface-soft,#edf5f7)] hover:text-[var(--prise-text,#142b36)] transition cursor-pointer"
           >
             <X size={18} />
@@ -416,6 +430,26 @@ export function TextArea({
   );
 }
 
+export function Field({
+  label,
+  required,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="block text-xs font-semibold text-[hsl(var(--foreground))]">
+        {label}
+        {required ? <span className="ml-0.5 text-[hsl(var(--destructive))]">*</span> : null}
+      </span>
+      {children}
+    </label>
+  );
+}
+
 export function Toggle({
   label,
   detail,
@@ -432,6 +466,8 @@ export function Toggle({
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={checked}
       onClick={() => onChange(!checked)}
       className="flex items-center justify-between rounded-[var(--radius-input,12px)] border border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface,#ffffff)] p-3.5 text-left transition hover:bg-[var(--prise-surface-soft,#edf5f7)] cursor-pointer"
       data-testid={testId}
@@ -521,7 +557,7 @@ export function TableRow({ children, className = '' }: { children?: ReactNode; c
 
 export function TableHead({ children, className = '' }: { children?: ReactNode; className?: string }) {
   return (
-    <th className={`h-11 px-5 text-left align-middle font-bold text-[11px] uppercase tracking-[.14em] text-[var(--prise-text-secondary,#607681)] ${className}`}>
+    <th className={`h-11 px-5 text-left align-middle font-bold text-xs uppercase tracking-[.14em] text-[var(--prise-text-secondary,#607681)] ${className}`}>
       {children}
     </th>
   );
@@ -552,7 +588,7 @@ export function PageHeader({
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end mb-6">
       <div>
         {eyebrow && (
-          <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[var(--prise-primary,#347f9b)] mb-1">
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--prise-primary,#347f9b)] mb-1">
             {eyebrow}
           </p>
         )}

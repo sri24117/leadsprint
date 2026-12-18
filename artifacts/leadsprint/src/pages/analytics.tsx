@@ -126,9 +126,9 @@ export default function AnalyticsPage() {
               <div key={idx} className="flex items-center justify-between rounded-lg border border-[hsl(var(--border))] p-3">
                 <div>
                   <p className="text-xs font-semibold text-[hsl(var(--foreground))]">{item.gate}</p>
-                  <p className="text-[10px] text-[hsl(var(--muted-foreground))]">{item.detail}</p>
+                  <p className="text-xs text-[hsl(var(--muted-foreground))]">{item.detail}</p>
                 </div>
-                <span className="rounded-full border px-2.5 py-0.5 text-[10px] font-bold border-[hsl(var(--success))/0.35] bg-[hsl(var(--success))/0.08] text-[hsl(var(--success))]">
+                <span className="rounded-full border px-2.5 py-0.5 text-xs font-bold border-[hsl(var(--success))/0.35] bg-[hsl(var(--success))/0.08] text-[hsl(var(--success))]">
                   {item.status}
                 </span>
               </div>

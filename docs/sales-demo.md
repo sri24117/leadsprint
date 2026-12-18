@@ -10,7 +10,7 @@ works at any hour of the day, on any machine, with no real phone calls.
 
 ```bash
 git pull
-pnpm demo            # boots Postgres + schema + provider stubs + API + console
+npm run demo            # boots Postgres + schema + provider stubs + API + console
 ```
 
 While it boots, check:
@@ -21,7 +21,7 @@ While it boots, check:
 | Demo mode | `curl -s localhost:5000/api/readyz` | `"auth":"demo"`, `retell:true`, `calcom:true` (stubs) |
 | Console loads | open `http://localhost:5000/` | Today page, "Northstar Realty" workspace |
 
-`pnpm demo --reset` starts from a fresh demo database if a previous demo left
+`npm run demo --reset` starts from a fresh demo database if a previous demo left
 messy state. `Ctrl+C` in the demo terminal stops everything.
 
 Have open in advance: the console (Today page), a terminal (for the two
@@ -207,7 +207,7 @@ The stubs are the reliable default. For the "your phone rings" moment:
    ```bash
    RETELL_API_KEY=sk-... RETELL_AGENT_ID=agent_... RETELL_FROM_NUMBER_US=+1212... \
    RETELL_WEBHOOK_SECRET=... CALCOM_API_KEY=cal-... CALCOM_EVENT_TYPE_ID=... \
-   # re-run pnpm demo's API step manually, or edit scripts/src/demo.mjs env
+   # re-run npm run demo's API step manually, or edit scripts/src/demo.mjs env
    ```
 
 4. **Set the demo business's phone number** to your own, then use the dial
@@ -234,9 +234,9 @@ Full provider setup: `docs/leadsprint-provider-setup.md`.
 
 | Symptom | Fix |
 |---|---|
-| `port 5000 already in use` | `lsof -ti:5000 \| xargs kill` — or restart with `DEMO_PORT=5001 pnpm demo` |
-| Stale/messy demo data | `pnpm demo --reset` (fresh database, re-seeded) |
-| Console blank | Rebuild: `pnpm --filter @workspace/leadsprint run build`, then restart `pnpm demo` |
+| `port 5000 already in use` | `lsof -ti:5000 \| xargs kill` — or restart with `DEMO_PORT=5001 npm run demo` |
+| Stale/messy demo data | `npm run demo --reset` (fresh database, re-seeded) |
+| Console blank | Rebuild: `npm run build --workspace=@workspace/leadsprint`, then restart `npm run demo` |
 | `401 Invalid intake signature` | You're signing with the wrong secret — the demo uses `devsecret` (see section 2) |
 | Call stuck `in_progress` | Run the callback script (section 2), or wait for the cron worker: `curl -X POST $BASE/api/cron/process-jobs -H 'x-cron-secret: devcron'` |
-| Provider stub down | Restart it: `node scripts/src/provider-stub.mjs` (or `pnpm demo` again) |
+| Provider stub down | Restart it: `node scripts/src/provider-stub.mjs` (or `npm run demo` again) |

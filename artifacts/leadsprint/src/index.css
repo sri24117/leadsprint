@@ -1,5 +1,5 @@
 @layer theme, base, clerk, components, utilities;
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 @import 'tailwindcss';
 @import '@clerk/themes/shadcn.css';
 @import 'tw-animate-css';
@@ -168,9 +168,10 @@
   --chart-4: 197 59% 38%;
   --chart-5: 358 64% 54%;
 
-  --app-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'DM Sans', sans-serif;
+  --app-font-display: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --app-font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --app-font-serif: Georgia, serif;
-  --app-font-mono: 'Space Mono', monospace;
+  --app-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   --radius: 12px;
 
   --shadow-sm: 0 2px 4px 0 rgb(30 73 91 / 4%);
@@ -244,6 +245,9 @@
 }
 
 @layer utilities {
+  .font-display {
+    font-family: var(--app-font-display);
+  }
   .font-mono {
     font-family: var(--app-font-mono);
   }

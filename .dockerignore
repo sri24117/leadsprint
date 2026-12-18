@@ -1,13 +1,11 @@
 **/node_modules
 **/dist
 **/*.tsbuildinfo
-**/.turbo
 .git
 .github
-.replit
-replit.md
 docs
 *.md
 .env
 .env.*
 !.env.example
+backups

@@ -62,7 +62,7 @@ export default function LiveCallsPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-bold text-[hsl(var(--foreground))]">Rohan Mehta</h3>
-                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold border-[hsl(var(--success))/0.35] bg-[hsl(var(--success))/0.08] text-[hsl(var(--success))]`}>
+                    <span className={`rounded-full border px-2 py-0.5 text-xs font-bold border-[hsl(var(--success))/0.35] bg-[hsl(var(--success))/0.08] text-[hsl(var(--success))]`}>
                       Live
                     </span>
                   </div>
@@ -74,7 +74,7 @@ export default function LiveCallsPage() {
 
               <div className="flex items-center gap-3">
                 <div className="text-right">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
                     Duration
                   </span>
                   <p className="font-mono text-sm font-bold text-[hsl(var(--primary))]">
@@ -163,7 +163,7 @@ export default function LiveCallsPage() {
               <h3 className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">
                 Live speech stream
               </h3>
-              <span className="flex items-center gap-1 text-[11px] font-medium text-[hsl(var(--success))]">
+              <span className="flex items-center gap-1 text-xs font-medium text-[hsl(var(--success))]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--success))] animate-ping" />
                 Streaming
               </span>
@@ -171,7 +171,7 @@ export default function LiveCallsPage() {
 
             <div className="mt-4 space-y-4 max-h-[440px] overflow-y-auto pr-1">
               <div className="rounded-lg border border-[hsl(var(--primary))/0.25] bg-[hsl(var(--primary))/0.06] p-3">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[hsl(var(--primary))] mb-1">
+                <div className="flex items-center justify-between text-xs font-semibold text-[hsl(var(--primary))] mb-1">
                   <span>Sara (AI assistant)</span>
                   <span className="text-[hsl(var(--muted-foreground))]">00:04</span>
                 </div>
@@ -181,7 +181,7 @@ export default function LiveCallsPage() {
               </div>
 
               <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[hsl(var(--foreground))] mb-1">
+                <div className="flex items-center justify-between text-xs font-semibold text-[hsl(var(--foreground))] mb-1">
                   <span>Rohan Mehta (lead)</span>
                   <span className="text-[hsl(var(--muted-foreground))]">00:18</span>
                 </div>
@@ -191,7 +191,7 @@ export default function LiveCallsPage() {
               </div>
 
               <div className="rounded-lg border border-[hsl(var(--primary))/0.25] bg-[hsl(var(--primary))/0.06] p-3">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[hsl(var(--primary))] mb-1">
+                <div className="flex items-center justify-between text-xs font-semibold text-[hsl(var(--primary))] mb-1">
                   <span>Sara (AI assistant)</span>
                   <span className="text-[hsl(var(--muted-foreground))]">00:45</span>
                 </div>
@@ -201,7 +201,7 @@ export default function LiveCallsPage() {
               </div>
 
               <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-3">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[hsl(var(--foreground))] mb-1">
+                <div className="flex items-center justify-between text-xs font-semibold text-[hsl(var(--foreground))] mb-1">
                   <span>Rohan Mehta (lead)</span>
                   <span className="text-[hsl(var(--muted-foreground))]">01:12</span>
                 </div>
@@ -213,7 +213,7 @@ export default function LiveCallsPage() {
               {transferred && (
                 <div className="rounded-lg border border-[#f7e08a]/0.5 bg-[#fffbeb]/0.6 p-3 text-[#854d0e] text-xs">
                   <p className="font-semibold">Operator handed off</p>
-                  <p className="mt-0.5 text-[11px]">
+                  <p className="mt-0.5 text-xs">
                     Sara: "I am connecting you with Maya Patel, our senior property specialist, right now."
                   </p>
                 </div>

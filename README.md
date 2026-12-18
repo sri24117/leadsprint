@@ -9,7 +9,7 @@ infra/collaboration workflow this repo is meant to be deployed with.
 
 ## Stack
 
-pnpm monorepo · Express 5 API (`artifacts/api-server`) · React/Vite operator
+npm workspaces monorepo · Express 5 API (`artifacts/api-server`) · React/Vite operator
 console (`artifacts/leadsprint`) · PostgreSQL via Drizzle ORM (`lib/db`) ·
 Clerk auth · OpenAPI-first contract with codegen (`lib/api-spec`,
 `lib/api-zod`, `lib/api-client-react`).
@@ -34,9 +34,9 @@ The fastest way to see the product — no Docker, no cloud accounts, no real
 phone calls:
 
 ```bash
-pnpm demo            # fresh-ish boot, reuses the existing demo database
-pnpm demo --reset    # boot with a fresh, re-seeded demo database
-pnpm demo --vertical home_services   # the AC & plumbing demo (implies --reset)
+npm run demo            # fresh-ish boot, reuses the existing demo database
+npm run demo --reset    # boot with a fresh, re-seeded demo database
+npm run demo --vertical home_services   # the AC & plumbing demo (implies --reset)
 ```
 
 Boots embedded PostgreSQL, pushes the schema, starts Retell/Cal.com provider
@@ -52,10 +52,10 @@ talking points, and live-phone-call setup), see
 
 ```bash
 corepack enable
-pnpm install
-pnpm --filter @workspace/db run migrate     # apply lib/db/drizzle migrations
-pnpm --filter @workspace/api-server run dev  # API on the port you set
-pnpm --filter @workspace/leadsprint run dev  # frontend Vite dev server (port 5173; proxies /api to 127.0.0.1:5000)
+npm install
+npm run migrate --workspace=@workspace/db     # apply lib/db/drizzle migrations
+npm run dev --workspace=@workspace/api-server  # API on the port you set
+npm run dev --workspace=@workspace/leadsprint  # frontend Vite dev server (port 5173; proxies /api to 127.0.0.1:5000)
 ```
 
 Requires `DATABASE_URL` at minimum. Missing Clerk credentials leave the
@@ -88,23 +88,23 @@ This repo builds to a single container that serves both the API and the
 built frontend on one port — the shape Coolify's "Git Repository" resource
 expects.
 
-After deploying, run `pnpm pilot:preflight https://your-domain` from a
+After deploying, run `npm run pilot:preflight -- https://your-domain` from a
 separate machine. It checks trusted HTTPS, database, Clerk mode, required
 pilot providers, anonymous API rejection, and the console route. It cannot
 replace a controlled real Retell call and Cal.com booking; see
 [`docs/paid-pilot-launch.md`](docs/paid-pilot-launch.md).
 
 ```bash
-docker build -t leadsprint .
-docker run -p 5000:5000 --env-file .env leadsprint
+cp .env.example .env        # fill in the REQUIRED values
+docker compose up --build   # app + Postgres + nightly backups on :5000
 ```
 
-On Coolify: **Add Resource → Git Repository (with GitHub App) → Dockerfile**
-build method, point at this repo's `main` branch, set the application port
-to `5000` (or whatever `PORT` you configure), and add the environment
-variables from `.env.example` in the Coolify UI. Full walkthrough in the
-deploy sheet PDF. The exact settings, a post-deploy checklist and a troubleshooting
-table built from real failed deploys are in [`docs/coolify-deploy.md`](docs/coolify-deploy.md).
+On Coolify: **New Resource → Docker Compose**, point it at this repo's `main`
+branch, give the `app` service a domain, and paste your values into the
+Environment Variables tab. Step-by-step instructions, the variable table and
+troubleshooting are in [`docs/deploy-coolify.md`](docs/deploy-coolify.md);
+what to finish before the first paying customer is in
+[`docs/go-live-checklist.md`](docs/go-live-checklist.md).
 
 ### Database
 
@@ -114,7 +114,7 @@ reach the database — or as a Coolify one-off command — run the same
 migrator explicitly:
 
 ```bash
-pnpm --filter @workspace/db run migrate
+npm run migrate --workspace=@workspace/db
 ```
 
 Do **not** use `drizzle-kit push` on a deployed database. `push` bypasses
@@ -134,7 +134,7 @@ existing migrations as applied, and logs:
      Recorded 1 existing migration(s) as applied so future migrations can run.
 ```
 
-(`pnpm --filter @workspace/db run migrate` will still fail on such a
+(`npm run migrate --workspace=@workspace/db` will still fail on such a
 database with `relation "activities" already exists` — it is the raw
 Drizzle CLI, with no adoption step. The app is the thing that adopts it.)
 
@@ -181,6 +181,6 @@ attempt limit → `LEADSPRINT_KILL_SWITCH`. Blocked attempts are recorded as
 
 ## CI
 
-`.github/workflows/ci.yml` runs `pnpm run typecheck` and builds both the
+`.github/workflows/ci.yml` runs `npm run typecheck` and builds both the
 API server and the frontend on every push/PR to `main` — this is the check
 that would have caught a build-breaking bug before it reached main.

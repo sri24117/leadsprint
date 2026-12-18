@@ -2,17 +2,30 @@
   "name": "workspace",
   "version": "0.0.0",
   "license": "MIT",
+  "workspaces": [
+    "artifacts/*",
+    "lib/*",
+    "scripts"
+  ],
   "scripts": {
-    "preinstall": "node -e \"if(!/pnpm/.test(process.env.npm_config_user_agent||'')){console.error('Use pnpm instead');process.exit(1)}\"",
-    "build": "pnpm run typecheck && pnpm -r --if-present run build",
-    "demo": "pnpm --filter @workspace/scripts run demo",
+    "dev": "node ./scripts/src/start-demo.mjs",
+    "start": "node ./scripts/src/start-demo.mjs",
+    "build": "npm run build --workspace=@workspace/leadsprint && npm run build --workspace=@workspace/api-server",
+    "demo": "npm run demo --workspace=@workspace/scripts",
     "pilot:preflight": "node ./scripts/src/pilot-preflight.mjs",
     "typecheck:libs": "tsc --build",
-    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+    "typecheck": "npm run typecheck:libs && npm run typecheck --workspace=@workspace/leadsprint && npm run typecheck --workspace=@workspace/api-server",
+    "lint": "npm run typecheck",
+    "build:demo": "VITE_LEADSPRINT_DEMO_AUTH=true npm run build",
+    "test": "npm run test --workspace=@workspace/api-server && npm run test --workspace=@workspace/leadsprint",
+    "db:migrate": "npm run migrate --workspace=@workspace/db"
   },
   "private": true,
   "devDependencies": {
     "prettier": "^3.9.6",
     "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

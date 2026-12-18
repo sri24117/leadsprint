@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { globalIntakeSecretAllowed } from "../lib/productionConfig";
 import { Router, type IRouter, type Request } from "express";
 import { and, eq } from "drizzle-orm";
 import {
@@ -37,6 +38,15 @@ import { recordVoiceUsage, VOICE_COST_PER_MINUTE } from "../lib/usage";
 import { createWebhookLimiter } from "../middlewares/rateLimit";
 import { classifyUrgency, getProfile, isOutOfArea, validateDetails } from "../lib/verticals";
 import { sendBusinessAlertEmail } from "../lib/mailer";
+import {
+  PLAN_INCLUDED_MINUTES,
+  normalizePlanTier,
+  safeHttpsUrl,
+  verifyStripeSignature,
+} from "../lib/stripe";
+import { decryptCredential, verifySecretHash } from "../lib/secrets";
+import { normalizeIntakePayload } from "../lib/intakeAdapters";
+import { dispatchBusinessWebhooks } from "../lib/outboundWebhooks";
 
 const router: IRouter = Router();
 
@@ -225,20 +235,61 @@ function notifyEmergencyLead(
 
 router.post("/webhooks/intake", async (req, res): Promise<void> => {
   const config = providerConfig();
-  const signed = verifyWebhookSignature(rawBody(req), signatureFor(req), config.intakeWebhookSecret);
-  if (!signed && !intakeKeyAccepted(req, config.intakeWebhookSecret)) {
+  const rawPayload = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+  const body = normalizeIntakePayload(rawPayload);
+  const businessId = typeof body.business_id === "string" ? body.business_id.trim() : "";
+
+  // Per-tenant intake secret isolation: once a workspace has generated its own
+  // intake secret (stored hashed + AES-256-GCM encrypted in DB), requests
+  // targeting that business MUST authenticate with that workspace's secret —
+  // never the shared global fallback — and MUST provide a fresh timestamp.
+  const [business] = businessId
+    ? await db.select().from(businessesTable).where(eq(businessesTable.id, businessId)).limit(1)
+    : [];
+  const hasTenantSecret = Boolean(
+    business?.intakeWebhookSecretHash?.trim() || business?.intakeWebhookSecret?.trim(),
+  );
+  const tenantSecretPlain = hasTenantSecret
+    ? decryptCredential(business?.intakeWebhookSecret) ?? undefined
+    : undefined;
+  // In production the shared LEAD_INTAKE_WEBHOOK_SECRET would let anyone who
+  // holds it write leads into every workspace, so a workspace must generate
+  // its own secret first (Settings -> Lead intake) unless an operator has
+  // explicitly opted in with INTAKE_ALLOW_GLOBAL_SECRET=true.
+  if (business && !hasTenantSecret && !globalIntakeSecretAllowed()) {
+    res.status(401).json({
+      error: "This workspace has no intake secret yet. Generate one in Settings > Lead intake webhook secret and use it to sign requests.",
+    });
+    return;
+  }
+  const expectedHmacSecret = hasTenantSecret ? tenantSecretPlain : config.intakeWebhookSecret;
+
+  const signed = verifyWebhookSignature(rawBody(req), signatureFor(req), expectedHmacSecret);
+  const keyAuthenticated = hasTenantSecret
+    ? process.env["INTAKE_ALLOW_KEY_AUTH"] === "true" &&
+      (business?.intakeWebhookSecretHash
+        ? verifySecretHash(req.get("x-leadsprint-key"), business.intakeWebhookSecretHash)
+        : intakeKeyAccepted(req, tenantSecretPlain))
+    : intakeKeyAccepted(req, config.intakeWebhookSecret);
+
+  if (!signed && !keyAuthenticated) {
     res.status(401).json({ error: "Invalid intake signature" });
     return;
   }
-  const body = req.body as Record<string, unknown>;
+
   const rawTimestamp = req.get("x-webhook-timestamp") ?? body.timestamp;
-  if (rawTimestamp !== undefined && rawTimestamp !== null && rawTimestamp !== "") {
+  const hasTimestamp = rawTimestamp !== undefined && rawTimestamp !== null && rawTimestamp !== "";
+  if (hasTenantSecret && !hasTimestamp) {
+    res.status(400).json({ error: "Missing webhook timestamp header (x-webhook-timestamp)" });
+    return;
+  }
+  if (hasTimestamp) {
     if (!isTimestampFresh(rawTimestamp as string | number | Date, 300)) {
       res.status(400).json({ error: "Webhook timestamp expired" });
       return;
     }
   }
-  const businessId = typeof body.business_id === "string" ? body.business_id : "";
+
   const name = typeof body.name === "string" ? body.name.trim() : "";
   // Stored and compared in one canonical form (E.164), so "(213) 555-0111"
   // and "+12135550111" are recognised as the same person.
@@ -247,9 +298,23 @@ router.post("/webhooks/intake", async (req, res): Promise<void> => {
     res.status(400).json({ error: "business_id, name, and phone are required" });
     return;
   }
-  const [business] = await db.select().from(businessesTable).where(eq(businessesTable.id, businessId)).limit(1);
   if (!business) {
     res.status(404).json({ error: "Business not found" });
+    return;
+  }
+
+  // Replay deduplication: identical signed deliveries or reused x-event-id /
+  // event_id values for the same workspace are rejected idempotently before
+  // touching contacts, leads, or the call queue.
+  const freshEvent = await acceptProviderEvent({
+    businessId,
+    provider: "intake",
+    externalEventId: eventId(req, body),
+    eventType: "lead_intake",
+    payload: body,
+  });
+  if (!freshEvent) {
+    res.status(200).json({ accepted: false, reason: "duplicate", replay: true });
     return;
   }
   // Industry fields. Validated before anything is written, so a malformed
@@ -344,6 +409,22 @@ router.post("/webhooks/intake", async (req, res): Promise<void> => {
       outOfArea,
     });
   }
+  void dispatchBusinessWebhooks({
+    db,
+    businessId,
+    eventType: urgency === "emergency" ? "lead.emergency" : "lead.created",
+    payload: {
+      lead_id: leadId,
+      contact_id: contactId,
+      name,
+      phone,
+      source: typeof body.source === "string" ? body.source : "webhook",
+      urgency,
+      out_of_area: outOfArea,
+      consent_status: consent.consentStatus,
+      details,
+    },
+  });
 
   // THE speed-to-lead step. Previously this webhook stopped at "lead
   // created" and a human had to open the console and press Call, which
@@ -463,13 +544,59 @@ router.post("/webhooks/retell", async (req, res): Promise<void> => {
     const firstReportedDuration =
       terminal && duration != null && callBefore != null && callBefore.durationSeconds == null;
 
+    const extractTranscript = (): string | undefined => {
+      if (typeof call.transcript === "string" && call.transcript.trim()) {
+        return call.transcript.trim();
+      }
+      if (Array.isArray(call.transcript_object)) {
+        const lines = call.transcript_object
+          .map((turn) => {
+            if (!turn || typeof turn !== "object") return null;
+            const entry = turn as { role?: unknown; content?: unknown };
+            const text = typeof entry.content === "string" ? entry.content.trim() : "";
+            if (!text) return null;
+            const roleLabel =
+              entry.role === "agent"
+                ? "Agent"
+                : entry.role === "user"
+                  ? "Caller"
+                  : typeof entry.role === "string"
+                    ? entry.role
+                    : "Speaker";
+            return `${roleLabel}: ${text}`;
+          })
+          .filter((line): line is string => Boolean(line));
+        if (lines.length > 0) return lines.join("\n");
+      }
+      return undefined;
+    };
+
+    const extractSummary = (): string | undefined => {
+      if (typeof call.call_analysis === "string" && call.call_analysis.trim()) {
+        return call.call_analysis.trim();
+      }
+      if (call.call_analysis && typeof call.call_analysis === "object") {
+        const analysis = call.call_analysis as { call_summary?: unknown };
+        if (typeof analysis.call_summary === "string" && analysis.call_summary.trim()) {
+          return analysis.call_summary.trim();
+        }
+      }
+      return undefined;
+    };
+
+    const transcript = extractTranscript();
+    const recordingUrl = safeHttpsUrl(call.recording_url);
+    const summaryText = extractSummary();
+
     await db.update(callsTable).set({
       status: terminal ? (status === "error" ? "failed" : "completed") : "in_progress",
       endedAt: terminal ? new Date() : undefined,
       durationSeconds: duration ?? undefined,
       providerCallId: callId,
       transferred: transferAttempted ? transferSucceeded : undefined,
-      summary: typeof call.call_analysis === "string" ? call.call_analysis : undefined,
+      summary: summaryText,
+      transcript: transcript ?? undefined,
+      recordingUrl: recordingUrl ?? undefined,
       outcome: transferFailed
         ? "Transfer failed — message captured for manual follow-up"
         : disconnectionReason,
@@ -480,6 +607,24 @@ router.post("/webhooks/retell", async (req, res): Promise<void> => {
       // Attributed to the current month's usage row (created on demand),
       // never spread across periods by a bare business-wide update.
       await recordVoiceUsage(db, businessId, duration / 60, VOICE_COST_PER_MINUTE);
+    }
+
+    if (terminal) {
+      void dispatchBusinessWebhooks({
+        db,
+        businessId,
+        eventType: "call.completed",
+        payload: {
+          call_id: callId,
+          lead_id: callBefore?.leadId ?? null,
+          status: status === "error" ? "failed" : "completed",
+          duration_seconds: duration,
+          outcome: disconnectionReason ?? null,
+          transferred: transferAttempted ? transferSucceeded : false,
+          summary: summaryText ?? null,
+          recording_url: recordingUrl ?? null,
+        },
+      });
     }
 
     if (transferFailed && callBefore) {
@@ -681,6 +826,129 @@ router.post("/webhooks/calcom", async (req, res): Promise<void> => {
     }
   }
   res.status(202).json({ accepted: true, duplicate: !accepted });
+});
+
+router.post("/webhooks/stripe", async (req, res): Promise<void> => {
+  const webhookSecret = process.env["STRIPE_WEBHOOK_SECRET"]?.trim();
+  if (!verifyStripeSignature(rawBody(req), req.get("stripe-signature"), webhookSecret)) {
+    res.status(400).json({ error: "Invalid Stripe signature" });
+    return;
+  }
+
+  const event = (req.body && typeof req.body === "object" ? req.body : {}) as {
+    id?: unknown;
+    type?: unknown;
+    data?: { object?: Record<string, unknown> };
+  };
+  const stripeEventId = typeof event.id === "string" ? event.id : "";
+  const eventType = typeof event.type === "string" ? event.type : "";
+  const obj = (event.data?.object && typeof event.data.object === "object"
+    ? event.data.object
+    : {}) as Record<string, unknown>;
+  const metadata = (obj.metadata && typeof obj.metadata === "object"
+    ? obj.metadata
+    : {}) as Record<string, unknown>;
+
+  const customerId = typeof obj.customer === "string" ? obj.customer : undefined;
+  let businessId =
+    (typeof metadata.business_id === "string" && metadata.business_id) ||
+    (typeof obj.client_reference_id === "string" && obj.client_reference_id) ||
+    "";
+
+  if (!businessId && customerId) {
+    const [byCustomer] = await db
+      .select({ id: businessesTable.id })
+      .from(businessesTable)
+      .where(eq(businessesTable.stripeCustomerId, customerId))
+      .limit(1);
+    businessId = byCustomer?.id ?? "";
+  }
+
+  if (!businessId) {
+    res.status(200).json({ accepted: true, ignored: true });
+    return;
+  }
+
+  const [business] = await db
+    .select()
+    .from(businessesTable)
+    .where(eq(businessesTable.id, businessId))
+    .limit(1);
+  if (!business) {
+    res.status(200).json({ accepted: true, ignored: true });
+    return;
+  }
+
+  const accepted = await acceptProviderEvent({
+    businessId,
+    provider: "Stripe",
+    externalEventId: stripeEventId || eventId(req, req.body as Record<string, unknown>),
+    eventType: eventType || "stripe_event",
+    payload: req.body as Record<string, unknown>,
+  });
+
+  if (accepted) {
+    if (eventType === "checkout.session.completed") {
+      const tier = normalizePlanTier(typeof metadata.plan_tier === "string" ? metadata.plan_tier : business.planTier);
+      const subscriptionId = typeof obj.subscription === "string" ? obj.subscription : business.stripeSubscriptionId;
+      await db
+        .update(businessesTable)
+        .set({
+          stripeCustomerId: customerId ?? business.stripeCustomerId,
+          stripeSubscriptionId: subscriptionId,
+          planTier: tier,
+          monthlyMinuteCap: PLAN_INCLUDED_MINUTES[tier],
+          billingStatus: "active",
+          updatedAt: new Date(),
+        })
+        .where(eq(businessesTable.id, businessId));
+    } else if (eventType === "customer.subscription.updated" || eventType === "customer.subscription.created") {
+      const rawStatus = typeof obj.status === "string" ? obj.status : "active";
+      const mappedStatus =
+        rawStatus === "trialing"
+          ? "trialing"
+          : rawStatus === "past_due" || rawStatus === "unpaid"
+            ? "past_due"
+            : rawStatus === "canceled"
+              ? "canceled"
+              : "active";
+      const tier =
+        typeof metadata.plan_tier === "string"
+          ? normalizePlanTier(metadata.plan_tier)
+          : normalizePlanTier(business.planTier);
+      await db
+        .update(businessesTable)
+        .set({
+          stripeCustomerId: customerId ?? business.stripeCustomerId,
+          stripeSubscriptionId: typeof obj.id === "string" ? obj.id : business.stripeSubscriptionId,
+          planTier: tier,
+          monthlyMinuteCap:
+            typeof metadata.plan_tier === "string"
+              ? PLAN_INCLUDED_MINUTES[tier]
+              : business.monthlyMinuteCap,
+          billingStatus: mappedStatus,
+          updatedAt: new Date(),
+        })
+        .where(eq(businessesTable.id, businessId));
+    } else if (eventType === "customer.subscription.deleted") {
+      await db
+        .update(businessesTable)
+        .set({ billingStatus: "canceled", updatedAt: new Date() })
+        .where(eq(businessesTable.id, businessId));
+    } else if (eventType === "invoice.payment_failed") {
+      await db
+        .update(businessesTable)
+        .set({ billingStatus: "past_due", updatedAt: new Date() })
+        .where(eq(businessesTable.id, businessId));
+    } else if (eventType === "invoice.paid") {
+      await db
+        .update(businessesTable)
+        .set({ billingStatus: "active", updatedAt: new Date() })
+        .where(eq(businessesTable.id, businessId));
+    }
+  }
+
+  res.status(200).json({ accepted: true, duplicate: !accepted });
 });
 
 export default router;

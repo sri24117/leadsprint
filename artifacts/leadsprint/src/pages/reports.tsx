@@ -75,7 +75,7 @@ export default function ReportsPage() {
           { label: 'Leads received', value: data.leads_received, detail: 'new enquiries', icon: UsersRound },
           { label: 'Connected calls', value: data.calls_connected, detail: `${data.calls_attempted} attempted`, icon: PhoneCall },
           { label: 'Qualified', value: data.qualified_leads, detail: 'operator-confirmed', icon: Target },
-          { label: 'Appointments', value: data.appointments_booked, detail: `${data.transfer_rate}% transfer rate`, icon: CalendarDays },
+          { label: 'Appointments', value: data.appointments_booked, detail: `${Math.round(data.transfer_rate * 100)}% transfer rate`, icon: CalendarDays },
         ].map((item) => (
           <Section key={item.label}>
             <SectionBody className="flex flex-col gap-2">
@@ -138,15 +138,15 @@ export default function ReportsPage() {
             </div>
             <div className="grid grid-cols-3 gap-4 border-t border-[hsl(var(--border))] pt-4">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))]">SMS count</p>
+                <p className="text-xs font-bold uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))]">SMS count</p>
                 <p className="mt-1 font-mono text-[hsl(var(--foreground))]">{usage.data.sms_count}</p>
               </div>
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))]">Bookings</p>
+                <p className="text-xs font-bold uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))]">Bookings</p>
                 <p className="mt-1 font-mono text-[hsl(var(--foreground))]">{usage.data.booking_count}</p>
               </div>
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))]">Est. provider cost</p>
+                <p className="text-xs font-bold uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))]">Est. provider cost</p>
                 <p className="mt-1 font-mono text-[hsl(var(--foreground))]">${usage.data.estimated_cost.toFixed(2)}</p>
               </div>
             </div>

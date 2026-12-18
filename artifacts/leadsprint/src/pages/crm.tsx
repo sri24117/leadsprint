@@ -118,10 +118,10 @@ export default function CrmPage() {
             return (
               <div key={stage.id} className="flex flex-col gap-2" data-testid={`column-${stage.id}`}>
                 <div className="flex items-center justify-between gap-2 px-2 py-2">
-                  <span className="text-[10px] font-bold uppercase tracking-[.14em] text-[hsl(var(--muted-foreground))]">
+                  <span className="text-xs font-bold uppercase tracking-[.14em] text-[hsl(var(--muted-foreground))]">
                     {stage.label}
                   </span>
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] font-mono text-[10px] font-bold text-[hsl(var(--muted-foreground))]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] font-mono text-xs font-bold text-[hsl(var(--muted-foreground))]">
                     {stageLeads.length}
                   </span>
                 </div>
@@ -148,7 +148,7 @@ export default function CrmPage() {
                           <span className="font-mono font-semibold">{lead.budget_label}</span>
                           <span className="font-mono">{lead.timeline}</span>
                         </div>
-                        <div className="mt-3 flex items-center gap-1.5 rounded-md border border-[hsl(var(--success))/0.35] bg-[hsl(var(--success))/0.08] px-2.5 py-1 text-[10px] font-bold text-[hsl(var(--success))]">
+                        <div className="mt-3 flex items-center gap-1.5 rounded-md border border-[hsl(var(--success))/0.35] bg-[hsl(var(--success))/0.08] px-2.5 py-1 text-xs font-bold text-[hsl(var(--success))]">
                           <ShieldCheck size={11} />
                           <span>TCPA consent valid</span>
                         </div>

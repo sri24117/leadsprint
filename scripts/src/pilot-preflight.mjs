@@ -2,14 +2,14 @@
  * Read-only external check for a managed pilot deployment. It intentionally
  * uses Node's normal certificate verification and never accepts credentials.
  *
- * pnpm pilot:preflight https://leadsprint.example.com
+ * npm run pilot:preflight -- https://leadsprint.example.com
  */
 const input = process.argv[2];
 let base;
 try {
   base = new URL(input);
 } catch {
-  console.error("Usage: pnpm pilot:preflight https://your-leadsprint-domain");
+  console.error("Usage: npm run pilot:preflight -- https://your-leadsprint-domain");
   process.exit(2);
 }
 

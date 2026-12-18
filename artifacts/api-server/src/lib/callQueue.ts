@@ -27,6 +27,7 @@ import crypto from "node:crypto";
 import { and, eq, ne, sql } from "drizzle-orm";
 import {
   activitiesTable,
+  businessAgentsTable,
   businessesTable,
   callsTable,
   contactsTable,
@@ -39,6 +40,8 @@ import { isPhoneSuppressed } from "./suppression";
 import { buildCallVariables } from "./callVariables";
 import { hasRetellConfigForMarket, startRetellCall } from "./providers";
 import { liveCallingBlockedReason } from "./onboarding";
+import { getCurrentUsageRow } from "./usage";
+import { decryptCredential } from "./secrets";
 import { logger } from "./logger";
 
 function id(prefix: string): string {
@@ -266,7 +269,13 @@ export async function dispatchQueuedCall(input: {
     };
   }
 
-  if (!hasRetellConfigForMarket(market)) {
+  const retellTenant = {
+    apiKey: decryptCredential(business?.retellApiKeyEncrypted),
+    agentId: business?.retellAgentId,
+    fromNumber: business?.outboundFromNumber,
+  };
+
+  if (!hasRetellConfigForMarket(market, retellTenant)) {
     return {
       outcome: "provider_not_configured",
       call: attempt,
@@ -310,13 +319,19 @@ export async function dispatchQueuedCall(input: {
   }
   const priorAttempts = previousCalls.length;
 
+  const currentUsage = await getCurrentUsageRow(db, businessId);
+
   // Gate 2 — safety policy, re-evaluated here (NOT reused from enqueue
-  // time) because consent, suppression and the clock all move.
+  // time) because consent, suppression, usage caps, and the clock all move.
   const decision = evaluateCallPolicy({
     business: {
       timezone: business?.timezone ?? "UTC",
       quietHours: business?.quietHours,
       maxCallAttempts: business?.maxCallAttempts ?? 2,
+      billingStatus: business?.billingStatus,
+      monthlyMinuteCap: business?.monthlyMinuteCap,
+      enforceMinuteCap: business?.enforceMinuteCap ?? true,
+      usedMinutesThisMonth: Number(currentUsage?.voiceMinutes ?? 0),
     },
     contact: {
       consentStatus: contact?.consentStatus ?? "unknown",
@@ -416,6 +431,37 @@ export async function dispatchQueuedCall(input: {
         })
       : undefined;
 
+  // Resolve per-agent Retell overrides (matching lead source or default active agent)
+  let routedTenant = retellTenant;
+  try {
+    const activeAgents = await db
+      .select()
+      .from(businessAgentsTable)
+      .where(
+        and(
+          eq(businessAgentsTable.businessId, businessId),
+          eq(businessAgentsTable.status, "active"),
+          eq(businessAgentsTable.provider, "retell"),
+        ),
+      );
+    const normalizedSource = leadRow?.source?.toLowerCase().replaceAll(" ", "_") ?? "";
+    const matchedAgent =
+      activeAgents.find((a) =>
+        (a.routingSources ?? []).some(
+          (src) => src.toLowerCase() === normalizedSource || normalizedSource.includes(src.toLowerCase()),
+        ),
+      ) ?? activeAgents.find((a) => a.isDefault);
+    if (matchedAgent) {
+      routedTenant = {
+        apiKey: retellTenant.apiKey,
+        agentId: matchedAgent.externalAgentId?.trim() || retellTenant.agentId,
+        fromNumber: matchedAgent.outboundFromNumber?.trim() || retellTenant.fromNumber,
+      };
+    }
+  } catch {
+    // Fall back gracefully to business-level Retell settings
+  }
+
   // From here on, a failure is "uncertain", never "didn't happen": Retell
   // may have accepted the call even if we never saw the response.
   try {
@@ -428,6 +474,7 @@ export async function dispatchQueuedCall(input: {
         call_id: attempt.id,
       },
       dynamicVariables,
+      tenant: routedTenant,
     });
     const [started] = await db
       .update(callsTable)

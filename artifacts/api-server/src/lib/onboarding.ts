@@ -16,6 +16,8 @@
 import type { businessesTable } from "@workspace/db";
 import { hasCalConfig } from "./appointments";
 import { hasRetellConfigForMarket } from "./providers";
+import { decryptCredential } from "./secrets";
+import { globalIntakeSecretAllowed } from "./productionConfig";
 
 export type ChecklistSeverity = "required" | "recommended";
 
@@ -111,16 +113,20 @@ export function buildOnboardingChecklist(
     {
       key: "provider_retell",
       label: "Retell voice provider configured",
-      complete: hasRetellConfigForMarket(market),
+      complete: hasRetellConfigForMarket(market, {
+        apiKey: decryptCredential(business?.retellApiKeyEncrypted),
+        agentId: business?.retellAgentId,
+        fromNumber: business?.outboundFromNumber,
+      }),
       severity: "required",
-      detail: "RETELL_API_KEY, RETELL_AGENT_ID and a from-number for this market must be set on the deployment.",
+      detail: "Retell API key, agent ID, and outbound caller ID must be configured on the workspace or deployment.",
     },
     {
       key: "provider_calcom",
       label: "Cal.com calendar provider configured",
-      complete: hasCalConfig(),
+      complete: hasCalConfig(business),
       severity: "required",
-      detail: "CALCOM_API_KEY and CALCOM_EVENT_TYPE_ID must be set; booking is never simulated in a live pilot.",
+      detail: "Cal.com API key and event type ID must be configured on the workspace or deployment.",
     },
     {
       key: "retell_agent",
@@ -128,6 +134,13 @@ export function buildOnboardingChecklist(
       complete: nonEmpty(business?.retellAgentId),
       severity: "recommended",
       detail: "Pin the workspace to the reviewed production agent rather than the number's default agent.",
+    },
+    {
+      key: "intake_secret",
+      label: "Lead intake secret generated",
+      complete: nonEmpty(business?.intakeWebhookSecretHash) || nonEmpty(business?.intakeWebhookSecret),
+      severity: globalIntakeSecretAllowed() ? "recommended" : "required",
+      detail: "Each workspace signs its lead webhooks with its own secret, so one customer's key can never write leads into another's workspace.",
     },
     {
       key: "disclosures",

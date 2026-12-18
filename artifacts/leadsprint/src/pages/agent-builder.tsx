@@ -197,7 +197,7 @@ SAFETY RULES:
           </Section>
 
           <Section title="System prompt &amp; qualification logic" description="Define the conversation goals, qualification questions, handling for price objections, and safety transfer rules.">
-            <div className="flex items-end gap-2 text-[10px] font-bold uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))] mt-2">
+            <div className="flex items-end gap-2 text-xs font-bold uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))] mt-2">
               <span className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.4] px-2 py-0.5 text-[hsl(var(--muted-foreground))]">GPT-4o Realtime</span>
             </div>
             <TextArea
@@ -220,7 +220,7 @@ SAFETY RULES:
                 </div>
                 <div>
                   <h3 className="text-xs font-bold text-[hsl(var(--foreground))]">Interactive conversation sandbox</h3>
-                  <div className="flex items-center gap-1.5 text-[10px] text-[hsl(var(--success))]">
+                  <div className="flex items-center gap-1.5 text-xs text-[hsl(var(--success))]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--success))] animate-pulse-dot" />
                     <span>Acoustic latency: ~280ms</span>
                   </div>
@@ -247,10 +247,10 @@ SAFETY RULES:
               {testMessages.map((msg, idx) => (
                 <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
                   <div className="flex items-center gap-1.5 mb-1 px-1">
-                    <span className="text-[10px] font-semibold text-[hsl(var(--muted-foreground))]">
+                    <span className="text-xs font-semibold text-[hsl(var(--muted-foreground))]">
                       {msg.role === 'agent' ? 'Sara (AI voice)' : 'You (lead)'}
                     </span>
-                    <span className="text-[10px] text-[hsl(var(--muted-foreground))]">· {msg.time}</span>
+                    <span className="text-xs text-[hsl(var(--muted-foreground))]">· {msg.time}</span>
                   </div>
                   <div
                     className={`max-w-[85%] rounded-lg px-3.5 py-2.5 text-xs leading-relaxed ${
@@ -287,7 +287,7 @@ SAFETY RULES:
                   <Send size={13} />
                 </button>
               </form>
-              <div className="mt-2 flex items-center justify-between text-[11px] text-[hsl(var(--muted-foreground))] px-1">
+              <div className="mt-2 flex items-center justify-between text-xs text-[hsl(var(--muted-foreground))] px-1">
                 <span>Press enter to send</span>
                 <span className="flex items-center gap-1 text-[hsl(var(--primary))] font-medium cursor-pointer hover:underline">
                   <Mic size={11} /> Speak with microphone

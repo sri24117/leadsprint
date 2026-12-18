@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "generate": "pnpm --filter @workspace/api-spec run codegen"
+    "generate": "npm run codegen --workspace=@workspace/api-spec"
   },
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@tanstack/react-query": "catalog:"
+    "@tanstack/react-query": "^5.90.21"
   },
   "peerDependencies": {
     "react": ">=18"

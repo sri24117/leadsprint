@@ -1,0 +1,119 @@
+# LeadSprint on one VPS: the app, its Postgres, and nightly database backups.
+#
+# Coolify: New resource -> Docker Compose -> point it at this repo. Coolify
+# fills in the SERVICE_* values itself (domain and a generated DB password)
+# and shows every other ${VAR} in its Environment Variables tab.
+# Locally:  cp .env.example .env  (fill it in)  then  docker compose up --build
+#
+# See docs/deploy-coolify.md for the full walkthrough.
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:-}
+        VITE_CLERK_PROXY_URL: ${VITE_CLERK_PROXY_URL:-}
+        VITE_LEADSPRINT_DEMO_AUTH: "false"
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Coolify routes this domain to port 5000 and issues the TLS certificate.
+      SERVICE_FQDN_APP_5000: ${SERVICE_FQDN_APP_5000:-}
+      NODE_ENV: production
+      PORT: "5000"
+      DATABASE_URL: postgres://leadsprint:${SERVICE_PASSWORD_POSTGRES:-localdevpassword}@db:5432/leadsprint
+      ENABLE_INTERNAL_WORKER: ${ENABLE_INTERNAL_WORKER:-true}
+      INTERNAL_CRON: ${INTERNAL_CRON:-true}
+      WEEKLY_REPORT_HOUR_UTC: ${WEEKLY_REPORT_HOUR_UTC:-3}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Required secrets: the app refuses to start without them.
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?set CLERK_SECRET_KEY}
+      CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:-${VITE_CLERK_PUBLISHABLE_KEY:-}}
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY:?set CREDENTIALS_ENCRYPTION_KEY}
+      CRON_SECRET: ${CRON_SECRET:-}
+      LEADSPRINT_KILL_SWITCH: ${LEADSPRINT_KILL_SWITCH:-false}
+      # Providers: optional at boot; live calling stays off until they are set.
+      RETELL_API_KEY: ${RETELL_API_KEY:-}
+      RETELL_AGENT_ID: ${RETELL_AGENT_ID:-}
+      RETELL_WEBHOOK_SECRET: ${RETELL_WEBHOOK_SECRET:-}
+      RETELL_FROM_NUMBER: ${RETELL_FROM_NUMBER:-}
+      RETELL_FROM_NUMBER_US: ${RETELL_FROM_NUMBER_US:-}
+      RETELL_FROM_NUMBER_IN: ${RETELL_FROM_NUMBER_IN:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_WEBHOOK_SECRET: ${TWILIO_WEBHOOK_SECRET:-}
+      TWILIO_FROM_NUMBER_US: ${TWILIO_FROM_NUMBER_US:-}
+      TWILIO_FROM_NUMBER_IN: ${TWILIO_FROM_NUMBER_IN:-}
+      CALCOM_API_KEY: ${CALCOM_API_KEY:-}
+      CALCOM_API_URL: ${CALCOM_API_URL:-}
+      CALCOM_EVENT_TYPE_ID: ${CALCOM_EVENT_TYPE_ID:-}
+      CALCOM_WEBHOOK_SECRET: ${CALCOM_WEBHOOK_SECRET:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_PILOT: ${STRIPE_PRICE_PILOT:-}
+      STRIPE_PRICE_GROWTH: ${STRIPE_PRICE_GROWTH:-}
+      STRIPE_PRICE_SCALE: ${STRIPE_PRICE_SCALE:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+      RETENTION_DAYS: ${RETENTION_DAYS:-365}
+      # Only for a business that has not generated its own intake secret yet.
+      LEAD_INTAKE_WEBHOOK_SECRET: ${LEAD_INTAKE_WEBHOOK_SECRET:-}
+      INTAKE_ALLOW_GLOBAL_SECRET: ${INTAKE_ALLOW_GLOBAL_SECRET:-false}
+    ports:
+      - "5000"
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: leadsprint
+      POSTGRES_DB: leadsprint
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES:-localdevpassword}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leadsprint -d leadsprint"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Nightly pg_dump into the "backups" volume, keeping BACKUP_KEEP_DAYS days.
+  # Copy these off the server too (see docs/deploy-coolify.md, "Backups").
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${SERVICE_PASSWORD_POSTGRES:-localdevpassword}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/backups/leadsprint-$$(date -u +%Y%m%dT%H%M%SZ).dump
+          if pg_dump -h db -U leadsprint -d leadsprint --format=custom --compress=9 --no-owner --no-acl -f "$$f.tmp"; then
+            mv "$$f.tmp" "$$f" && echo "backup ok: $$f ($$(du -h "$$f" | cut -f1))"
+          else
+            rm -f "$$f.tmp"; echo "BACKUP FAILED" >&2
+          fi
+          find /backups -name 'leadsprint-*.dump' -mtime +$$BACKUP_KEEP_DAYS -delete
+          sleep 86400
+        done
+
+volumes:
+  pgdata:
+  backups:

@@ -106,8 +106,17 @@ paths:
           schema:
             type: number
             minimum: 1
-            maximum: 20
+            maximum: 50
             default: 8
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [lead, call, booking, alert, import, intake, message, policy]
+        - name: unresolved
+          in: query
+          schema:
+            type: boolean
       responses:
         "200":
           description: Recent activity
@@ -117,6 +126,38 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Activity"
+  /activity/{id}/resolve:
+    post:
+      operationId: resolveActivity
+      tags: [dashboard]
+      summary: Mark a message or activity item as resolved
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Resolved activity item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /activity/{id}/reopen:
+    post:
+      operationId: reopenActivity
+      tags: [dashboard]
+      summary: Reopen a resolved message or activity item
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Reopened activity item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /leads:
     get:
       operationId: getLeads
@@ -390,6 +431,159 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BusinessSettings"
+  /business-settings/intake-secret/rotate:
+    post:
+      operationId: rotateIntakeWebhookSecret
+      tags: [settings]
+      summary: Generate or rotate this workspace's dedicated lead intake webhook secret
+      responses:
+        "200":
+          description: Newly generated intake webhook secret (shown once)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeSecretRotation"
+  /contacts/consent-audit:
+    get:
+      operationId: getConsentAudit
+      tags: [leads]
+      summary: Exportable TCPA consent audit log for all contacts in this workspace
+      responses:
+        "200":
+          description: TCPA consent audit report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentAuditReport"
+  /team:
+    get:
+      operationId: getTeam
+      tags: [settings]
+      summary: List workspace members and pending invitations
+      responses:
+        "200":
+          description: Team members and invitations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamOverview"
+  /team/invitations:
+    post:
+      operationId: inviteTeamMember
+      tags: [settings]
+      summary: Invite a teammate to this workspace with a specific role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteTeamMemberInput"
+      responses:
+        "201":
+          description: Created or refreshed invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+  /team/invitations/{id}:
+    delete:
+      operationId: revokeTeamInvitation
+      tags: [settings]
+      summary: Revoke a pending workspace invitation
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Invitation revoked
+  /team/members/{id}:
+    patch:
+      operationId: updateTeamMemberRole
+      tags: [settings]
+      summary: Update a workspace member's role
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTeamMemberRoleInput"
+      responses:
+        "200":
+          description: Updated team member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamMember"
+    delete:
+      operationId: removeTeamMember
+      tags: [settings]
+      summary: Remove a member from this workspace
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Member removed
+  /billing:
+    get:
+      operationId: getBilling
+      tags: [reports]
+      summary: Get workspace billing plan, minute cap, and monthly usage ledger
+      responses:
+        "200":
+          description: Billing overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingOverview"
+  /billing/limits:
+    patch:
+      operationId: updateBillingLimits
+      tags: [reports]
+      summary: Update monthly voice minute cap and hard-stop enforcement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBillingLimitsInput"
+      responses:
+        "200":
+          description: Updated billing overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingOverview"
+  /billing/checkout:
+    post:
+      operationId: createBillingCheckout
+      tags: [reports]
+      summary: Create a Stripe Checkout session for a subscription plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCheckoutInput"
+      responses:
+        "200":
+          description: Checkout redirect URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StripeSessionUrl"
+  /billing/portal:
+    post:
+      operationId: createBillingPortal
+      tags: [reports]
+      summary: Create a Stripe Customer Portal session
+      responses:
+        "200":
+          description: Portal redirect URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StripeSessionUrl"
   /reports/weekly:
     get:
       operationId: getWeeklyReport
@@ -447,6 +641,14 @@ paths:
       responses:
         "202": { description: Event accepted or already processed }
         "401": { description: Invalid signature }
+  /webhooks/stripe:
+    post:
+      operationId: receiveStripeWebhook
+      tags: [reports]
+      summary: Receive a signed Stripe billing webhook event
+      responses:
+        "200": { description: Event accepted or already processed }
+        "400": { description: Invalid signature or payload }
 components:
   parameters:
     Id:
@@ -493,13 +695,16 @@ components:
         error:
           type: string
       required: [error]
+    UserRole:
+      type: string
+      enum: [owner, admin, operator, viewer]
     User:
       type: object
       properties:
         id: { type: string }
         name: { type: string }
         email: { type: string }
-        role: { type: string, enum: [owner, admin, operator] }
+        role: { $ref: "#/components/schemas/UserRole" }
       required: [id, name, email, role]
     Business:
       type: object
@@ -563,6 +768,7 @@ components:
         name: { type: string }
         phone: { type: string }
         email: { type: ["string", "null"] }
+        timezone: { type: ["string", "null"] }
         preferred_language: { type: string }
         source: { type: string }
         campaign: { type: string }
@@ -596,7 +802,7 @@ components:
               - { type: boolean }
         urgency: { type: ["string", "null"] }
         consent_evidence: { type: ["string", "null"] }
-      required: [id, name, phone, email, preferred_language, source, campaign, project, property_type, budget_label, location, timeline, qualification_status, intent_score, score, next_action, status, suppressed, last_call, created_at, consent_status, consent_source, consent_at, consent_detail, callable, details, urgency, consent_evidence]
+      required: [id, name, phone, email, timezone, preferred_language, source, campaign, project, property_type, budget_label, location, timeline, qualification_status, intent_score, score, next_action, status, suppressed, last_call, created_at, consent_status, consent_source, consent_at, consent_detail, callable, details, urgency, consent_evidence]
     ConsentStatus:
       type: string
       enum: [unknown, valid, revoked]
@@ -682,10 +888,12 @@ components:
         duration_seconds: { type: ["number", "null"] }
         summary: { type: string }
         outcome: { type: string }
+        transcript: { type: ["string", "null"] }
+        recording_url: { type: ["string", "null"] }
         transferred: { type: boolean }
         booked: { type: boolean }
         error_state: { type: ["string", "null"] }
-      required: [id, lead_id, lead_name, phone, provider, status, started_at, ended_at, duration_seconds, summary, outcome, transferred, booked, error_state]
+      required: [id, lead_id, lead_name, phone, provider, status, started_at, ended_at, duration_seconds, summary, outcome, transcript, recording_url, transferred, booked, error_state]
     StartCallInput:
       type: object
       properties:
@@ -736,8 +944,10 @@ components:
           }
         title: { type: string }
         detail: { type: string }
+        resolved_at: { type: ["string", "null"] }
+        resolved_by: { type: ["string", "null"] }
         created_at: { type: string }
-      required: [id, type, title, detail, created_at]
+      required: [id, type, title, detail, resolved_at, resolved_by, created_at]
     Today:
       type: object
       properties:
@@ -775,20 +985,166 @@ components:
             qualification_questions: { type: array, items: { type: string } }
             escalation_rules: { type: string }
             cal_event_type_id: { type: ["string", "null"] }
+            cal_booking_url: { type: ["string", "null"] }
+            cal_api_key_configured: { type: boolean }
             retell_agent_id: { type: ["string", "null"] }
+            outbound_from_number: { type: ["string", "null"] }
+            retell_api_key_configured: { type: boolean }
             notify_email: { type: ["string", "null"] }
             service_area_zips: { type: array, items: { type: string } }
             pricing_policy: { type: ["string", "null"] }
-          required: [project_name, services_or_property_types, approved_faq, qualification_questions, escalation_rules, cal_event_type_id, retell_agent_id, notify_email, service_area_zips, pricing_policy]
+            intake_webhook_secret_configured: { type: boolean }
+            intake_webhook_secret_hint: { type: ["string", "null"] }
+            intake_webhook_secret_updated_at: { type: ["string", "null"] }
+          required: [project_name, services_or_property_types, approved_faq, qualification_questions, escalation_rules, cal_event_type_id, cal_booking_url, cal_api_key_configured, retell_agent_id, outbound_from_number, retell_api_key_configured, notify_email, service_area_zips, pricing_policy, intake_webhook_secret_configured, intake_webhook_secret_hint, intake_webhook_secret_updated_at]
+    IntakeSecretRotation:
+      type: object
+      properties:
+        secret: { type: string }
+        hint: { type: string }
+        updated_at: { type: string }
+        business_id: { type: string }
+        webhook_path: { type: string }
+      required: [secret, hint, updated_at, business_id, webhook_path]
+    TeamMember:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/UserRole" }
+        last_login_at: { type: ["string", "null"] }
+        is_current_user: { type: boolean }
+      required: [id, name, email, role, last_login_at, is_current_user]
+    TeamInvitation:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/UserRole" }
+        status: { type: string, enum: [pending, accepted, revoked] }
+        invited_by: { type: string }
+        created_at: { type: string }
+      required: [id, email, role, status, invited_by, created_at]
+    TeamOverview:
+      type: object
+      properties:
+        business_id: { type: string }
+        business_name: { type: string }
+        clerk_org_id: { type: ["string", "null"] }
+        current_user_role: { $ref: "#/components/schemas/UserRole" }
+        members:
+          type: array
+          items: { $ref: "#/components/schemas/TeamMember" }
+        invitations:
+          type: array
+          items: { $ref: "#/components/schemas/TeamInvitation" }
+      required: [business_id, business_name, clerk_org_id, current_user_role, members, invitations]
+    ConsentAuditRecord:
+      type: object
+      properties:
+        contact_id: { type: string }
+        name: { type: string }
+        phone: { type: string }
+        email: { type: ["string", "null"] }
+        timezone: { type: ["string", "null"] }
+        consent_status: { $ref: "#/components/schemas/ConsentStatus" }
+        consent_source: { type: ["string", "null"] }
+        consent_at: { type: ["string", "null"] }
+        consent_evidence: { type: ["string", "null"] }
+        suppressed_at: { type: ["string", "null"] }
+        suppression_reason: { type: ["string", "null"] }
+        lead_source: { type: ["string", "null"] }
+      required: [contact_id, name, phone, email, timezone, consent_status, consent_source, consent_at, consent_evidence, suppressed_at, suppression_reason, lead_source]
+    ConsentAuditReport:
+      type: object
+      properties:
+        business_id: { type: string }
+        business_name: { type: string }
+        generated_at: { type: string }
+        total_contacts: { type: number }
+        valid_consent_count: { type: number }
+        revoked_count: { type: number }
+        unknown_count: { type: number }
+        records:
+          type: array
+          items: { $ref: "#/components/schemas/ConsentAuditRecord" }
+      required: [business_id, business_name, generated_at, total_contacts, valid_consent_count, revoked_count, unknown_count, records]
+    InviteTeamMemberInput:
+      type: object
+      properties:
+        email: { type: string, maxLength: 254 }
+        role: { type: string, enum: [admin, operator, viewer] }
+      required: [email, role]
+    UpdateTeamMemberRoleInput:
+      type: object
+      properties:
+        role: { type: string, enum: [owner, admin, operator, viewer] }
+      required: [role]
+    BillingPlanTier:
+      type: string
+      enum: [pilot, growth, scale]
+    BillingStatus:
+      type: string
+      enum: [active, trialing, past_due, canceled]
+    UsagePeriodSummary:
+      type: object
+      properties:
+        id: { type: string }
+        period_label: { type: string }
+        period_start: { type: string }
+        period_end: { type: string }
+        voice_minutes: { type: number }
+        sms_count: { type: number }
+        booking_count: { type: number }
+        estimated_cost: { type: number }
+      required: [id, period_label, period_start, period_end, voice_minutes, sms_count, booking_count, estimated_cost]
+    BillingOverview:
+      type: object
+      properties:
+        plan_tier: { $ref: "#/components/schemas/BillingPlanTier" }
+        billing_status: { $ref: "#/components/schemas/BillingStatus" }
+        monthly_minute_cap: { type: number }
+        enforce_minute_cap: { type: boolean }
+        cap_reached: { type: boolean }
+        voice_minutes_used: { type: number }
+        minutes_remaining: { type: number }
+        overage_rate_per_minute: { type: number }
+        current_period_label: { type: string }
+        estimated_cost: { type: number }
+        stripe_configured: { type: boolean }
+        stripe_connected: { type: boolean }
+        can_manage_billing: { type: boolean }
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/UsagePeriodSummary" }
+      required: [plan_tier, billing_status, monthly_minute_cap, enforce_minute_cap, cap_reached, voice_minutes_used, minutes_remaining, overage_rate_per_minute, current_period_label, estimated_cost, stripe_configured, stripe_connected, can_manage_billing, history]
+    UpdateBillingLimitsInput:
+      type: object
+      properties:
+        monthly_minute_cap: { type: number, minimum: 10, maximum: 50000 }
+        enforce_minute_cap: { type: boolean }
+    CreateCheckoutInput:
+      type: object
+      properties:
+        plan_tier: { $ref: "#/components/schemas/BillingPlanTier" }
+      required: [plan_tier]
+    StripeSessionUrl:
+      type: object
+      properties:
+        url: { type: string }
+      required: [url]
     BusinessSettingsUpdate:
       type: object
       properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
         market: { type: string, enum: [US, IN] }
         timezone: { type: string }
         transfer_number: { type: string }
         project_name: { type: string }
         approved_faq: { type: string }
         qualification_questions: { type: array, items: { type: string } }
+        escalation_rules: { type: string, maxLength: 2000 }
         recording_disclosure: { type: boolean }
         ai_disclosure: { type: boolean }
         quiet_hours: { type: string }
@@ -800,6 +1156,13 @@ components:
           maxItems: 200
           items: { type: string, pattern: "^[0-9]{3,5}$" }
         pricing_policy: { type: ["string", "null"], maxLength: 500 }
+        phone_number: { type: string, maxLength: 40 }
+        outbound_from_number: { type: ["string", "null"], maxLength: 40 }
+        retell_agent_id: { type: ["string", "null"], maxLength: 120 }
+        retell_api_key: { type: ["string", "null"], maxLength: 256 }
+        cal_event_type_id: { type: ["string", "null"], maxLength: 120 }
+        cal_booking_url: { type: ["string", "null"], maxLength: 500 }
+        cal_api_key: { type: ["string", "null"], maxLength: 256 }
     WeeklyReport:
       type: object
       properties:

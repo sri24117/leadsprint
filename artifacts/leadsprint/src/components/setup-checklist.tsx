@@ -55,12 +55,20 @@ export function SetupChecklist({ compact = false }: { compact?: boolean }) {
                 ? 'Recommended setup still outstanding'
                 : 'Live calling is disabled until setup is complete'}
             </h3>
-            <QuietLink
-              href="/workspace/business-settings"
-              data-testid="link-open-setup-settings"
-            >
-              Open settings <ArrowUpRight size={12} />
-            </QuietLink>
+            <div className="flex flex-wrap items-center gap-3">
+              <QuietLink href="/workspace/agents">
+                AI Agents <ArrowUpRight size={12} />
+              </QuietLink>
+              <QuietLink href="/workspace/integrations">
+                Integrations <ArrowUpRight size={12} />
+              </QuietLink>
+              <QuietLink
+                href="/workspace/business-settings"
+                data-testid="link-open-setup-settings"
+              >
+                Open settings <ArrowUpRight size={12} />
+              </QuietLink>
+            </div>
           </div>
           {!ready_for_live_calls && (
             <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
@@ -81,7 +89,7 @@ export function SetupChecklist({ compact = false }: { compact?: boolean }) {
                 <span className="min-w-0">
                   <span className="font-semibold text-[hsl(var(--foreground))]">{item.label}</span>
                   {item.severity === 'recommended' && (
-                    <span className="ml-2 text-[10px] font-bold uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))]">
+                    <span className="ml-2 text-xs font-bold uppercase tracking-[.1em] text-[hsl(var(--muted-foreground))]">
                       optional
                     </span>
                   )}

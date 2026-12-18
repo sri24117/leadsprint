@@ -1,50 +1,75 @@
 import crypto from "node:crypto";
-import { Router, type IRouter } from "express";
-import { and, desc, eq, gte, ilike, or, sql } from "drizzle-orm";
+import { Router, type IRouter, type Request, type Response } from "express";
+import { and, desc, eq, gte, ilike, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb } from "@workspace/db";
 import {
   activitiesTable,
   appointmentsTable,
+  businessAgentsTable,
   businessesTable,
+  businessIntegrationsTable,
+  businessMembershipsTable,
   callsTable,
   contactsTable,
   leadsTable,
   providerEventsTable,
+  suppressionsTable,
   usageTable,
   usersTable,
   workflowJobsTable,
+  workspaceInvitationsTable,
 } from "@workspace/db";
 import {
+  CreateBillingCheckoutBody,
+  CreateBillingCheckoutResponse,
+  CreateBillingPortalResponse,
   GetActivityQueryParams,
   GetActivityResponse,
   GetAppointmentsResponse,
   GetAuthMeResponse,
   GetAvailabilityBody,
   GetAvailabilityResponse,
+  GetBillingResponse,
   GetBusinessSettingsResponse,
   GetCallParams,
   GetCallResponse,
   GetCallsQueryParams,
   GetCallsResponse,
+  GetConsentAuditResponse,
   GetLeadParams,
   GetLeadResponse,
   GetLeadsQueryParams,
   GetLeadsResponse,
+  GetTeamResponse,
   GetTodayResponse,
   GetUsageResponse,
   GetWeeklyReportResponse,
   ImportLeadsBody,
   ImportLeadsResponse,
+  InviteTeamMemberBody,
+  InviteTeamMemberResponse,
+  RemoveTeamMemberParams,
+  ReopenActivityParams,
+  ReopenActivityResponse,
+  ResolveActivityParams,
+  ResolveActivityResponse,
+  RevokeTeamInvitationParams,
+  RotateIntakeWebhookSecretResponse,
   StartCallBody,
   StartCallResponse,
   SuppressLeadBody,
   SuppressLeadParams,
   SuppressLeadResponse,
+  UpdateBillingLimitsBody,
+  UpdateBillingLimitsResponse,
   UpdateBusinessSettingsBody,
   UpdateBusinessSettingsResponse,
   UpdateLeadBody,
   UpdateLeadParams,
   UpdateLeadResponse,
+  UpdateTeamMemberRoleBody,
+  UpdateTeamMemberRoleParams,
+  UpdateTeamMemberRoleResponse,
   BookAppointmentBody,
   BookAppointmentResponse,
 } from "@workspace/api-zod";
@@ -81,7 +106,32 @@ import {
   getAvailabilityForBusiness,
   hasCalConfig,
 } from "../lib/appointments";
+import { sendBusinessAlertEmail } from "../lib/mailer";
+import {
+  OVERAGE_RATE_PER_MINUTE,
+  createStripeCheckoutSession,
+  createStripePortalSession,
+  generateIntakeSecret,
+  hasStripeConfig,
+  maskIntakeSecret,
+  normalizeBillingStatus,
+  normalizePlanTier,
+  safeHttpsUrl,
+} from "../lib/stripe";
+import {
+  decryptCredential,
+  encryptCredential,
+  hashSecret,
+  maskSecretValue,
+} from "../lib/secrets";
+import { normalizeRole, type WorkspaceRole } from "../middlewares/auth";
 import { logger } from "../lib/logger";
+import {
+  __resetMultiBusinessDb,
+  __setMultiBusinessDb,
+  createMultiBusinessRouter,
+  ensureStarterAgentsForBusiness,
+} from "./multiBusiness";
 
 const router: IRouter = Router();
 
@@ -92,10 +142,12 @@ let db: typeof defaultDb = defaultDb;
 
 export function __setLeadsprintDb(next: typeof defaultDb): void {
   db = next;
+  __setMultiBusinessDb(next);
 }
 
 export function __resetLeadsprintDb(): void {
   db = defaultDb;
+  __resetMultiBusinessDb();
 }
 
 const BUSINESS_ID = "business_demo";
@@ -150,6 +202,50 @@ function scopedBusinessId(req: { leadSprintBusinessId?: string }): string {
   throw new WorkspaceScopeError();
 }
 
+async function resolveRole(req: Request): Promise<WorkspaceRole> {
+  if (req.leadSprintUserRole) return req.leadSprintUserRole;
+  if (req.leadSprintUserId) {
+    const [row] = await db
+      .select({ role: usersTable.role })
+      .from(usersTable)
+      .where(eq(usersTable.id, req.leadSprintUserId))
+      .limit(1);
+    if (row) return normalizeRole(row.role);
+  }
+  return "owner";
+}
+
+async function requireRoles(
+  req: Request,
+  res: Response,
+  allowed: WorkspaceRole[],
+): Promise<WorkspaceRole | null> {
+  const role = await resolveRole(req);
+  if (!allowed.includes(role)) {
+    res.status(403).json({
+      error: allowed.includes("operator")
+        ? "Viewer role is read-only and cannot modify workspace records."
+        : "Only workspace owners and admins can manage this setting.",
+    });
+    return null;
+  }
+  return role;
+}
+
+function resolveReturnBaseUrl(req: Request): string {
+  const configured = process.env["APP_URL"]?.trim();
+  if (configured) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      // Fall through to host header
+    }
+  }
+  const proto = req.get("x-forwarded-proto")?.split(",")[0]?.trim() || req.protocol || "https";
+  const host = req.get("x-forwarded-host")?.split(",")[0]?.trim() || req.get("host") || "localhost:3000";
+  return `${proto}://${host}`;
+}
+
 async function ensureSeedData(): Promise<void> {
   // `pnpm demo --vertical home_services` seeds the trades demo instead of the
   // real-estate one. Same gate as below: only runs where demo seeding does.
@@ -182,7 +278,35 @@ async function ensureSeedData(): Promise<void> {
   }
 
   const existingLeads = await db.select({ id: leadsTable.id }).from(leadsTable).where(eq(leadsTable.businessId, BUSINESS_ID)).limit(1);
-  if (existingLeads.length > 0) return;
+  if (existingLeads.length > 0) {
+    // Backfill newly introduced demo transcript and unresolved message on upgraded local DBs.
+    await db
+      .update(callsTable)
+      .set({
+        transcript: [
+          "Agent: Hi Ava, this is the AI assistant calling on behalf of Northstar Realty about your Williamsburg condo enquiry. Just so you know, this call is recorded.",
+          "Caller: Hi! Yes, I submitted the form on Zillow about 2-bedroom condos.",
+          "Agent: Great — are you aiming for a particular budget range and move-in timeline?",
+          "Caller: Around $850k to $1.1M, and we're hoping to close within the next three months.",
+          "Agent: Wonderful. Would you like me to connect you with a buyer specialist now or schedule a private showing this weekend?",
+          "Caller: If someone is free now, please transfer me — we can tour Saturday morning.",
+          "Agent: Connecting you to our Williamsburg desk now.",
+        ].join("\n"),
+      })
+      .where(and(eq(callsTable.id, "call_ava_latest"), isNull(callsTable.transcript)));
+    await db
+      .insert(activitiesTable)
+      .values({
+        id: "activity_message_hoa",
+        businessId: BUSINESS_ID,
+        type: "message",
+        title: "Callback requested — HOA pet policy",
+        detail: "Ava Williams asked whether the Williamsburg building allows dogs over 40 lbs. Needs human confirmation.",
+        createdAt: new Date(Date.now() - 12 * 60 * 1000),
+      })
+      .onConflictDoNothing();
+    return;
+  }
 
   const seed = [
     { id: "contact_ava", name: "Ava Williams", phone: "+1 917 555 0184", email: "ava.williams@example.com", preferredLanguage: "en", propertyType: "Condo", budgetLabel: "$850k – $1.1M", location: "Williamsburg", timeline: "0–3 months", score: "hot", intentScore: 92, status: "new", nextAction: "Call within 15 minutes", source: "Zillow", campaign: "Spring buyer campaign" },
@@ -241,6 +365,15 @@ async function ensureSeedData(): Promise<void> {
       durationSeconds: 296,
       summary: "Buyer is looking for a 2-bed condo in Williamsburg and is ready to view this weekend.",
       outcome: "Qualified — showing requested",
+      transcript: [
+        "Agent: Hi Ava, this is the AI assistant calling on behalf of Northstar Realty about your Williamsburg condo enquiry. Just so you know, this call is recorded.",
+        "Caller: Hi! Yes, I submitted the form on Zillow about 2-bedroom condos.",
+        "Agent: Great — are you aiming for a particular budget range and move-in timeline?",
+        "Caller: Around $850k to $1.1M, and we're hoping to close within the next three months.",
+        "Agent: Wonderful. Would you like me to connect you with a buyer specialist now or schedule a private showing this weekend?",
+        "Caller: If someone is free now, please transfer me — we can tour Saturday morning.",
+        "Agent: Connecting you to our Williamsburg desk now.",
+      ].join("\n"),
       transferred: true,
       booked: false,
     }).onConflictDoNothing();
@@ -272,6 +405,7 @@ async function ensureSeedData(): Promise<void> {
     { id: "activity_import", businessId: BUSINESS_ID, type: "import", title: "4 leads imported", detail: "Spring buyer campaign · Zillow + website", createdAt: new Date(now.getTime() - 45 * 60 * 1000) },
     { id: "activity_call", businessId: BUSINESS_ID, type: "call", title: "Ava Williams qualified", detail: "Showing interest captured by Retell", createdAt: new Date(now.getTime() - 32 * 60 * 1000) },
     { id: "activity_booking", businessId: BUSINESS_ID, type: "booking", title: "Buyer consultation booked", detail: "Today at 4:00 PM · Cal.com verified", createdAt: new Date(now.getTime() - 20 * 60 * 1000) },
+    { id: "activity_message_hoa", businessId: BUSINESS_ID, type: "message", title: "Callback requested — HOA pet policy", detail: "Ava Williams asked whether the Williamsburg building allows dogs over 40 lbs. Needs human confirmation.", createdAt: new Date(now.getTime() - 12 * 60 * 1000) },
   ]).onConflictDoNothing();
   await db.insert(usageTable).values({
     id: "usage_demo",
@@ -285,19 +419,156 @@ async function ensureSeedData(): Promise<void> {
   }).onConflictDoNothing();
 }
 
-// Fire-and-forget at boot so the demo workspace exists before the first
-// request — but ONLY when demo seeding was explicitly requested on a
-// non-production deployment (see demoSeedEnabled). A rejected promise
-// here (database not reachable yet) must not become an unhandled
-// rejection that takes the whole process down — the health endpoints and
-// webhooks are supposed to stay up.
-if (demoSeedEnabled()) {
-  logger.warn(
-    "LEADSPRINT_DEMO_SEED is enabled: writing the seeded demo workspace (fake leads, calls and appointments) into this database. Never enable this on a customer deployment.",
-  );
-  void ensureSeedData().catch((err) => {
-    logger.error({ err }, "Demo seed data could not be created");
+const DEMO_HVAC_BUSINESS_ID = "business_demo_hvac";
+
+async function ensureMultiBusinessDemoSetup(): Promise<void> {
+  // Link primary demo user to the primary demo business in business_memberships
+  const [primaryBiz] = await db.select().from(businessesTable).where(eq(businessesTable.id, BUSINESS_ID)).limit(1);
+  if (primaryBiz) {
+    await db
+      .insert(businessMembershipsTable)
+      .values({
+        id: `mem_${USER_ID}_${BUSINESS_ID}`,
+        userId: USER_ID,
+        businessId: BUSINESS_ID,
+        role: "owner",
+      })
+      .onConflictDoNothing();
+    await ensureStarterAgentsForBusiness(db, primaryBiz, ["re_speed_to_lead", "missed_lead_reactivator"]);
+    await db
+      .insert(businessIntegrationsTable)
+      .values([
+        {
+          id: `int_${BUSINESS_ID}_retell`,
+          businessId: BUSINESS_ID,
+          providerKey: "retell",
+          category: "voice_agent",
+          displayName: "Retell AI Voice",
+          direction: "bidirectional",
+          status: "connected",
+          externalAccountId: primaryBiz.retellAgentId ?? "retell_demo_agent",
+          configJson: { market: primaryBiz.market },
+          lastSyncedAt: new Date(),
+        },
+        {
+          id: `int_${BUSINESS_ID}_calcom`,
+          businessId: BUSINESS_ID,
+          providerKey: "calcom",
+          category: "calendar",
+          displayName: "Cal.com Scheduling",
+          direction: "bidirectional",
+          status: "connected",
+          externalAccountId: primaryBiz.calEventTypeId ?? "cal_demo_showing",
+          configJson: { timezone: primaryBiz.timezone },
+          lastSyncedAt: new Date(),
+        },
+        {
+          id: `int_${BUSINESS_ID}_fub`,
+          businessId: BUSINESS_ID,
+          providerKey: "follow_up_boss",
+          category: "crm",
+          displayName: "Follow Up Boss",
+          direction: "bidirectional",
+          status: "connected",
+          externalAccountId: "northstar-realty",
+          configJson: { sync_outcomes: true },
+          lastSyncedAt: new Date(),
+        },
+      ])
+      .onConflictDoNothing();
+  }
+
+  // Seed a second business (Frostline HVAC & Plumbing) so multi-business switching is immediately functional
+  if (!demoVerticalIsHomeServices()) {
+    await seedHomeServicesDemo(db, { businessId: DEMO_HVAC_BUSINESS_ID, userId: USER_ID });
+    const [hvacBiz] = await db
+      .select()
+      .from(businessesTable)
+      .where(eq(businessesTable.id, DEMO_HVAC_BUSINESS_ID))
+      .limit(1);
+    if (hvacBiz) {
+      await db
+        .insert(businessMembershipsTable)
+        .values({
+          id: `mem_${USER_ID}_${DEMO_HVAC_BUSINESS_ID}`,
+          userId: USER_ID,
+          businessId: DEMO_HVAC_BUSINESS_ID,
+          role: "owner",
+        })
+        .onConflictDoNothing();
+      await ensureStarterAgentsForBusiness(db, hvacBiz, ["hs_speed_to_lead", "hs_after_hours_emergency"]);
+      await db
+        .insert(businessIntegrationsTable)
+        .values([
+          {
+            id: `int_${DEMO_HVAC_BUSINESS_ID}_retell`,
+            businessId: DEMO_HVAC_BUSINESS_ID,
+            providerKey: "retell",
+            category: "voice_agent",
+            displayName: "Retell AI Voice",
+            direction: "bidirectional",
+            status: "connected",
+            externalAccountId: hvacBiz.retellAgentId ?? "retell_demo_agent",
+            configJson: { market: hvacBiz.market },
+            lastSyncedAt: new Date(),
+          },
+          {
+            id: `int_${DEMO_HVAC_BUSINESS_ID}_servicetitan`,
+            businessId: DEMO_HVAC_BUSINESS_ID,
+            providerKey: "servicetitan",
+            category: "crm",
+            displayName: "ServiceTitan",
+            direction: "bidirectional",
+            status: "connected",
+            externalAccountId: "st_frostline_austin",
+            configJson: { emergency_dispatch: true },
+            lastSyncedAt: new Date(),
+          },
+          {
+            id: `int_${DEMO_HVAC_BUSINESS_ID}_google_lsa`,
+            businessId: DEMO_HVAC_BUSINESS_ID,
+            providerKey: "google_lsa",
+            category: "lead_source",
+            displayName: "Google Local Services Ads",
+            direction: "inbound",
+            status: "connected",
+            externalAccountId: "512-904-2201",
+            configJson: { zip_check: true },
+            lastSyncedAt: new Date(),
+          },
+        ])
+        .onConflictDoNothing();
+    }
+  }
+}
+
+let seedInFlight: Promise<void> | null = null;
+let seedLoggedOnce = false;
+
+/**
+ * Serialized, idempotent demo seeder. Called from index.ts AFTER migrations
+ * complete (never at module import time) and safely awaited by bootstrap
+ * routes so cold-start requests never race into a 503.
+ */
+export async function ensureDemoSeedIfEnabled(forceForDemoBusiness = false): Promise<void> {
+  const allowed =
+    demoSeedEnabled() ||
+    (forceForDemoBusiness && process.env["NODE_ENV"] !== "production");
+  if (!allowed) return;
+  if (!seedLoggedOnce && demoSeedEnabled()) {
+    seedLoggedOnce = true;
+    logger.warn(
+      "LEADSPRINT_DEMO_SEED is enabled: ensuring seeded demo workspaces exist. Never enable this on a customer deployment.",
+    );
+  }
+  if (seedInFlight) return seedInFlight;
+  seedInFlight = (async () => {
+    await ensureSeedData();
+    await ensureMultiBusinessDemoSetup();
+  })().finally(() => {
+    seedInFlight = null;
   });
+  return seedInFlight;
 }
 
 async function getBusiness(businessId = BUSINESS_ID) {
@@ -311,6 +582,7 @@ async function getLeadDto(leadId: string, businessId = BUSINESS_ID) {
   const [lastCall] = await db.select({ endedAt: callsTable.endedAt, startedAt: callsTable.startedAt }).from(callsTable).where(eq(callsTable.leadId, leadId)).orderBy(desc(callsTable.createdAt)).limit(1);
   return {
     id: row.lead.id, name: row.contact.name, phone: row.contact.phone, email: row.contact.email,
+    timezone: row.contact.timezone ?? null,
     preferred_language: row.contact.preferredLanguage, source: row.lead.source, campaign: row.lead.campaign,
     project: row.lead.project, property_type: row.lead.propertyType, budget_min: row.lead.budgetMin ? Number(row.lead.budgetMin) : null,
     budget_max: row.lead.budgetMax ? Number(row.lead.budgetMax) : null, budget_label: row.lead.budgetLabel,
@@ -351,7 +623,110 @@ async function getCallDto(row: typeof callsTable.$inferSelect) {
     id: row.id, lead_id: row.leadId, lead_name: contact?.name ?? "Unknown lead", phone: contact?.phone ?? "",
     provider: row.provider, status: row.status, started_at: iso(row.startedAt), ended_at: iso(row.endedAt),
     duration_seconds: row.durationSeconds, summary: row.summary, outcome: row.outcome,
+    transcript: row.transcript ?? null, recording_url: safeHttpsUrl(row.recordingUrl),
     transferred: row.transferred, booked: row.booked, error_state: row.errorState,
+  };
+}
+
+function activityDto(row: typeof activitiesTable.$inferSelect) {
+  return {
+    id: row.id,
+    type: row.type,
+    title: row.title,
+    detail: row.detail,
+    resolved_at: iso(row.resolvedAt),
+    resolved_by: row.resolvedBy ?? null,
+    created_at: row.createdAt.toISOString(),
+  };
+}
+
+function businessSettingsDto(business: typeof businessesTable.$inferSelect) {
+  const hint =
+    business.intakeWebhookSecretHint ??
+    maskSecretValue(decryptCredential(business.intakeWebhookSecret)) ??
+    maskIntakeSecret(business.intakeWebhookSecret);
+  return {
+    id: business.id,
+    name: business.name,
+    market: business.market,
+    timezone: business.timezone,
+    phone_number: business.phoneNumber,
+    transfer_number: business.transferNumber,
+    recording_disclosure: business.recordingDisclosure,
+    ai_disclosure: business.aiDisclosure,
+    quiet_hours: business.quietHours,
+    max_call_attempts: business.maxCallAttempts,
+    suppression_enabled: business.suppressionEnabled,
+    project_name: business.projectName,
+    services_or_property_types: business.servicesOrPropertyTypes,
+    approved_faq: business.approvedFaq,
+    qualification_questions: business.qualificationQuestions,
+    escalation_rules: business.escalationRules,
+    cal_event_type_id: business.calEventTypeId,
+    cal_booking_url: safeHttpsUrl(business.calBookingUrl),
+    cal_api_key_configured: Boolean(business.calApiKeyEncrypted?.trim()),
+    retell_agent_id: business.retellAgentId,
+    outbound_from_number: business.outboundFromNumber ?? null,
+    retell_api_key_configured: Boolean(business.retellApiKeyEncrypted?.trim()),
+    vertical: getProfile(business.vertical).id,
+    notify_email: business.notifyEmail,
+    service_area_zips: business.serviceAreaZips,
+    pricing_policy: business.pricingPolicy,
+    intake_webhook_secret_configured: Boolean(
+      business.intakeWebhookSecretHash?.trim() || business.intakeWebhookSecret?.trim(),
+    ),
+    intake_webhook_secret_hint: hint,
+    intake_webhook_secret_updated_at: iso(business.intakeWebhookSecretUpdatedAt),
+  };
+}
+
+function escapeCsvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? "" : String(value);
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+async function buildBillingOverview(businessId: string, role: WorkspaceRole) {
+  const business = await getBusiness(businessId);
+  if (!business) return null;
+  const currentUsage = await getCurrentUsageRow(db, businessId);
+  const historyRows = await db
+    .select()
+    .from(usageTable)
+    .where(eq(usageTable.businessId, businessId))
+    .orderBy(desc(usageTable.periodStart))
+    .limit(12);
+
+  const used = Number(currentUsage?.voiceMinutes ?? 0);
+  const cap = business.monthlyMinuteCap ?? 300;
+  const remaining = Math.max(0, Number((cap - used).toFixed(2)));
+  const capReached = Boolean(business.enforceMinuteCap && cap > 0 && used >= cap);
+
+  return {
+    plan_tier: normalizePlanTier(business.planTier),
+    billing_status: normalizeBillingStatus(business.billingStatus),
+    monthly_minute_cap: cap,
+    enforce_minute_cap: Boolean(business.enforceMinuteCap),
+    cap_reached: capReached,
+    voice_minutes_used: Number(used.toFixed(2)),
+    minutes_remaining: remaining,
+    overage_rate_per_minute: OVERAGE_RATE_PER_MINUTE,
+    current_period_label: periodLabel(currentUsage.periodStart),
+    estimated_cost: Number(currentUsage?.estimatedCost ?? 0),
+    stripe_configured: hasStripeConfig(),
+    stripe_connected: Boolean(business.stripeCustomerId),
+    can_manage_billing: role === "owner" || role === "admin",
+    history: historyRows.map((row) => ({
+      id: row.id,
+      period_label: periodLabel(row.periodStart),
+      period_start: row.periodStart.toISOString(),
+      period_end: row.periodEnd.toISOString(),
+      voice_minutes: Number(row.voiceMinutes ?? 0),
+      sms_count: row.smsCount ?? 0,
+      booking_count: row.bookingCount ?? 0,
+      estimated_cost: Number(row.estimatedCost ?? 0),
+    })),
   };
 }
 
@@ -360,16 +735,16 @@ router.get("/auth/me", async (_req, res): Promise<void> => {
   const businessId = scopedBusinessId(req);
   if (demoSeedEnabled() || businessId === BUSINESS_ID) {
     try {
-      await ensureSeedData();
+      await ensureDemoSeedIfEnabled(businessId === BUSINESS_ID);
     } catch (err) {
       logger.error({ err }, "Failed to ensure seed data in /auth/me");
     }
   }
   let [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.leadSprintUserId ?? USER_ID));
   let business = await getBusiness(businessId);
-  if ((!user || !business) && businessId === BUSINESS_ID) {
+  if ((!user || !business) && businessId === BUSINESS_ID && process.env["NODE_ENV"] !== "production") {
     try {
-      await ensureSeedData();
+      await ensureDemoSeedIfEnabled(true);
       [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.leadSprintUserId ?? USER_ID));
       business = await getBusiness(businessId);
     } catch (err) {
@@ -378,7 +753,7 @@ router.get("/auth/me", async (_req, res): Promise<void> => {
   }
   if (!user || !business) { res.status(503).json({ error: "Operator setup is not ready" }); return; }
   res.json(GetAuthMeResponse.parse({
-    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    user: { id: user.id, name: user.name, email: user.email, role: req.leadSprintUserRole ?? user.role },
     business: { id: business.id, name: business.name, market: business.market, timezone: business.timezone, phone_number: business.phoneNumber, transfer_number: business.transferNumber, recording_disclosure: business.recordingDisclosure, ai_disclosure: business.aiDisclosure, quiet_hours: business.quietHours, max_call_attempts: business.maxCallAttempts, suppression_enabled: business.suppressionEnabled, vertical: getProfile(business.vertical).id },
     profile: toApiProfile(getProfile(business.vertical)),
   }));
@@ -412,6 +787,7 @@ router.get("/leads/:id", async (req, res): Promise<void> => {
 
 router.patch("/leads/:id", async (req, res): Promise<void> => {
   const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin", "operator"]))) return;
   const params = UpdateLeadParams.safeParse(req.params);
   const body = UpdateLeadBody.safeParse(req.body);
   if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
@@ -427,6 +803,7 @@ router.patch("/leads/:id", async (req, res): Promise<void> => {
 
 router.post("/leads/:id/suppress", async (req, res): Promise<void> => {
   const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin", "operator"]))) return;
   const params = SuppressLeadParams.safeParse(req.params);
   const body = SuppressLeadBody.safeParse(req.body ?? {});
   if (!params.success || !body.success) { res.status(400).json({ error: "Invalid suppression request" }); return; }
@@ -443,6 +820,7 @@ router.post("/leads/:id/suppress", async (req, res): Promise<void> => {
 
 router.post("/leads/import", async (req, res): Promise<void> => {
   const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin", "operator"]))) return;
   const body = ImportLeadsBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
 
@@ -499,6 +877,7 @@ router.get("/calls/:id", async (req, res): Promise<void> => {
 
 router.post("/calls/start", async (req, res): Promise<void> => {
   const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin", "operator"]))) return;
   const body = StartCallBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
   const lead = await getLeadDto(body.data.lead_id, BUSINESS_ID);
@@ -573,6 +952,7 @@ router.post("/calls/start", async (req, res): Promise<void> => {
  */
 router.post("/calls/:id/retry", async (req, res): Promise<void> => {
   const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin", "operator"]))) return;
   const callId = typeof req.params.id === "string" ? req.params.id : "";
   const [row] = await db.select().from(callsTable).where(and(eq(callsTable.id, callId), eq(callsTable.businessId, BUSINESS_ID)));
   if (!row) { res.status(404).json({ error: "Call not found" }); return; }
@@ -645,6 +1025,7 @@ router.post("/appointments/availability", async (req, res): Promise<void> => {
 
 router.post("/appointments/book", async (req, res): Promise<void> => {
   const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin", "operator"]))) return;
   const body = BookAppointmentBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
   try {
@@ -680,18 +1061,18 @@ router.get("/onboarding/checklist", async (req, res): Promise<void> => {
 router.get("/business-settings", async (_req, res): Promise<void> => {
   const req = _req;
   const BUSINESS_ID = scopedBusinessId(req);
-  const business = await getBusiness(BUSINESS_ID);
+  let business = await getBusiness(BUSINESS_ID);
+  if (!business && demoSeedEnabled()) {
+    await ensureDemoSeedIfEnabled();
+    business = await getBusiness(BUSINESS_ID);
+  }
   if (!business) { res.status(503).json({ error: "Business setup is not ready" }); return; }
-  res.json(GetBusinessSettingsResponse.parse({
-    id: business.id, name: business.name, market: business.market, timezone: business.timezone, phone_number: business.phoneNumber, transfer_number: business.transferNumber,
-    recording_disclosure: business.recordingDisclosure, ai_disclosure: business.aiDisclosure, quiet_hours: business.quietHours, max_call_attempts: business.maxCallAttempts, suppression_enabled: business.suppressionEnabled,
-    project_name: business.projectName, services_or_property_types: business.servicesOrPropertyTypes, approved_faq: business.approvedFaq, qualification_questions: business.qualificationQuestions, escalation_rules: business.escalationRules, cal_event_type_id: business.calEventTypeId, retell_agent_id: business.retellAgentId,
-    vertical: getProfile(business.vertical).id, notify_email: business.notifyEmail, service_area_zips: business.serviceAreaZips, pricing_policy: business.pricingPolicy,
-  }));
+  res.json(GetBusinessSettingsResponse.parse(businessSettingsDto(business)));
 });
 
 router.patch("/business-settings", async (req, res): Promise<void> => {
   const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin"]))) return;
   const body = UpdateBusinessSettingsBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
   // A quiet-hours value the gate can't parse used to be saved and then
@@ -711,27 +1092,627 @@ router.patch("/business-settings", async (req, res): Promise<void> => {
     }
     notifyEmail = trimmed || null;
   }
+  let businessName: string | undefined;
+  if (body.data.name !== undefined) {
+    const trimmedName = body.data.name.trim();
+    if (!trimmedName) {
+      res.status(400).json({ error: "Business name cannot be empty." });
+      return;
+    }
+    businessName = trimmedName;
+  }
+  const escalationRules =
+    body.data.escalation_rules !== undefined ? body.data.escalation_rules.trim() : undefined;
+
+  let calBookingUrl: string | null | undefined;
+  if (body.data.cal_booking_url !== undefined) {
+    const trimmedUrl = body.data.cal_booking_url === null ? "" : body.data.cal_booking_url.trim();
+    if (trimmedUrl) {
+      const validated = safeHttpsUrl(trimmedUrl);
+      if (!validated) {
+        res.status(400).json({ error: "Cal.com booking link must be a valid https:// URL." });
+        return;
+      }
+      calBookingUrl = validated;
+    } else {
+      calBookingUrl = null;
+    }
+  }
+
+  let retellApiKeyEncrypted: string | null | undefined;
+  if (body.data.retell_api_key !== undefined) {
+    const trimmedKey = body.data.retell_api_key === null ? "" : body.data.retell_api_key.trim();
+    retellApiKeyEncrypted = trimmedKey ? encryptCredential(trimmedKey) : null;
+  }
+
+  let calApiKeyEncrypted: string | null | undefined;
+  if (body.data.cal_api_key !== undefined) {
+    const trimmedKey = body.data.cal_api_key === null ? "" : body.data.cal_api_key.trim();
+    calApiKeyEncrypted = trimmedKey ? encryptCredential(trimmedKey) : null;
+  }
+
+  const normalizeOptionalText = (value: string | null | undefined) => {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    const trimmed = value.trim();
+    return trimmed || null;
+  };
+
   const [updated] = await db.update(businessesTable).set({
-    market: body.data.market, timezone: body.data.timezone, transferNumber: body.data.transfer_number, projectName: body.data.project_name,
-    approvedFaq: body.data.approved_faq, qualificationQuestions: body.data.qualification_questions, recordingDisclosure: body.data.recording_disclosure,
-    aiDisclosure: body.data.ai_disclosure, quietHours: body.data.quiet_hours, maxCallAttempts: body.data.max_call_attempts,
-    vertical: body.data.vertical, notifyEmail, serviceAreaZips: body.data.service_area_zips, pricingPolicy: body.data.pricing_policy, updatedAt: new Date(),
+    name: businessName,
+    market: body.data.market,
+    timezone: body.data.timezone,
+    phoneNumber: body.data.phone_number !== undefined ? body.data.phone_number.trim() : undefined,
+    transferNumber: body.data.transfer_number,
+    outboundFromNumber: normalizeOptionalText(body.data.outbound_from_number),
+    retellAgentId: normalizeOptionalText(body.data.retell_agent_id),
+    retellApiKeyEncrypted,
+    calEventTypeId: normalizeOptionalText(body.data.cal_event_type_id),
+    calBookingUrl,
+    calApiKeyEncrypted,
+    projectName: body.data.project_name,
+    approvedFaq: body.data.approved_faq,
+    qualificationQuestions: body.data.qualification_questions,
+    escalationRules,
+    recordingDisclosure: body.data.recording_disclosure,
+    aiDisclosure: body.data.ai_disclosure,
+    quietHours: body.data.quiet_hours,
+    maxCallAttempts: body.data.max_call_attempts,
+    vertical: body.data.vertical,
+    notifyEmail,
+    serviceAreaZips: body.data.service_area_zips,
+    pricingPolicy: body.data.pricing_policy,
+    updatedAt: new Date(),
   }).where(eq(businessesTable.id, BUSINESS_ID)).returning();
   if (!updated) { res.status(404).json({ error: "Business not found" }); return; }
-  res.json(UpdateBusinessSettingsResponse.parse({
-    id: updated.id, name: updated.name, market: updated.market, timezone: updated.timezone, phone_number: updated.phoneNumber, transfer_number: updated.transferNumber,
-    recording_disclosure: updated.recordingDisclosure, ai_disclosure: updated.aiDisclosure, quiet_hours: updated.quietHours, max_call_attempts: updated.maxCallAttempts, suppression_enabled: updated.suppressionEnabled,
-    project_name: updated.projectName, services_or_property_types: updated.servicesOrPropertyTypes, approved_faq: updated.approvedFaq, qualification_questions: updated.qualificationQuestions, escalation_rules: updated.escalationRules, cal_event_type_id: updated.calEventTypeId, retell_agent_id: updated.retellAgentId,
-    vertical: getProfile(updated.vertical).id, notify_email: updated.notifyEmail, service_area_zips: updated.serviceAreaZips, pricing_policy: updated.pricingPolicy,
-  }));
+  res.json(UpdateBusinessSettingsResponse.parse(businessSettingsDto(updated)));
+});
+
+router.post("/business-settings/intake-secret/rotate", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin"]))) return;
+  const secret = generateIntakeSecret();
+  const hint = maskSecretValue(secret) ?? "••••••••";
+  const rotatedAt = new Date();
+  const [updated] = await db
+    .update(businessesTable)
+    .set({
+      intakeWebhookSecret: encryptCredential(secret),
+      intakeWebhookSecretHash: hashSecret(secret),
+      intakeWebhookSecretHint: hint,
+      intakeWebhookSecretUpdatedAt: rotatedAt,
+      updatedAt: rotatedAt,
+    })
+    .where(eq(businessesTable.id, BUSINESS_ID))
+    .returning();
+  if (!updated) { res.status(404).json({ error: "Business not found" }); return; }
+  await db.insert(activitiesTable).values({
+    id: id("activity"),
+    businessId: BUSINESS_ID,
+    type: "policy",
+    title: "Intake webhook secret rotated",
+    detail: "A new workspace-scoped lead intake secret was generated (hashed & encrypted at rest). Previous secrets for this workspace are no longer accepted.",
+  });
+  res.json(
+    RotateIntakeWebhookSecretResponse.parse({
+      secret,
+      hint,
+      updated_at: rotatedAt.toISOString(),
+      business_id: updated.id,
+      webhook_path: "/api/webhooks/intake",
+    }),
+  );
+});
+
+router.get("/contacts/consent-audit", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  const business = await getBusiness(BUSINESS_ID);
+  if (!business) { res.status(404).json({ error: "Business not found" }); return; }
+
+  const [contacts, leads, suppressions] = await Promise.all([
+    db.select().from(contactsTable).where(eq(contactsTable.businessId, BUSINESS_ID)),
+    db
+      .select({
+        contactId: leadsTable.contactId,
+        source: leadsTable.source,
+        createdAt: leadsTable.createdAt,
+      })
+      .from(leadsTable)
+      .where(eq(leadsTable.businessId, BUSINESS_ID))
+      .orderBy(desc(leadsTable.createdAt)),
+    db
+      .select({
+        phone: suppressionsTable.phone,
+        reason: suppressionsTable.reason,
+        createdAt: suppressionsTable.createdAt,
+      })
+      .from(suppressionsTable)
+      .where(eq(suppressionsTable.businessId, BUSINESS_ID))
+      .orderBy(desc(suppressionsTable.createdAt)),
+  ]);
+
+  const leadSourceByContact = new Map<string, string>();
+  for (const l of leads) {
+    if (!leadSourceByContact.has(l.contactId)) {
+      leadSourceByContact.set(l.contactId, l.source);
+    }
+  }
+  const suppressionByPhone = new Map<string, string>();
+  for (const s of suppressions) {
+    const norm = normalizePhone(s.phone);
+    if (!suppressionByPhone.has(norm)) {
+      suppressionByPhone.set(norm, s.reason);
+    }
+  }
+
+  const records = contacts.map((c) => {
+    const status =
+      c.consentStatus === "valid" || c.consentStatus === "revoked"
+        ? c.consentStatus
+        : ("unknown" as const);
+    return {
+      contact_id: c.id,
+      name: c.name,
+      phone: c.phone,
+      email: c.email ?? null,
+      timezone: c.timezone ?? null,
+      consent_status: status,
+      consent_source: c.consentSource ?? null,
+      consent_at: iso(c.consentAt ?? null),
+      consent_evidence: c.consentEvidence ?? null,
+      suppressed_at: iso(c.suppressedAt ?? null),
+      suppression_reason: suppressionByPhone.get(normalizePhone(c.phone)) ?? null,
+      lead_source: leadSourceByContact.get(c.id) ?? null,
+    };
+  });
+
+  const generatedAt = new Date().toISOString();
+  const report = GetConsentAuditResponse.parse({
+    business_id: business.id,
+    business_name: business.name,
+    generated_at: generatedAt,
+    total_contacts: records.length,
+    valid_consent_count: records.filter((r) => r.consent_status === "valid").length,
+    revoked_count: records.filter((r) => r.consent_status === "revoked").length,
+    unknown_count: records.filter((r) => r.consent_status === "unknown").length,
+    records,
+  });
+
+  if (req.query.format === "csv") {
+    const headers = [
+      "contact_id",
+      "name",
+      "phone",
+      "email",
+      "timezone",
+      "consent_status",
+      "consent_source",
+      "consent_at_utc",
+      "consent_evidence",
+      "suppressed_at_utc",
+      "suppression_reason",
+      "lead_source",
+    ];
+    const lines = [
+      headers.join(","),
+      ...report.records.map((row) =>
+        [
+          row.contact_id,
+          row.name,
+          row.phone,
+          row.email,
+          row.timezone,
+          row.consent_status,
+          row.consent_source,
+          row.consent_at,
+          row.consent_evidence,
+          row.suppressed_at,
+          row.suppression_reason,
+          row.lead_source,
+        ]
+          .map(escapeCsvCell)
+          .join(","),
+      ),
+    ];
+    const dayStamp = generatedAt.slice(0, 10);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="leadsprint-tcpa-consent-audit-${dayStamp}.csv"`,
+    );
+    res.send(lines.join("\r\n"));
+    return;
+  }
+
+  res.json(report);
+});
+
+router.get("/team", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  const business = await getBusiness(BUSINESS_ID);
+  if (!business) { res.status(404).json({ error: "Business not found" }); return; }
+  const currentUserRole = await resolveRole(req);
+  const members = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.businessId, BUSINESS_ID));
+  const invitations = await db
+    .select()
+    .from(workspaceInvitationsTable)
+    .where(eq(workspaceInvitationsTable.businessId, BUSINESS_ID))
+    .orderBy(desc(workspaceInvitationsTable.createdAt));
+
+  res.json(
+    GetTeamResponse.parse({
+      business_id: business.id,
+      business_name: business.name,
+      clerk_org_id: business.clerkOrgId ?? null,
+      current_user_role: currentUserRole,
+      members: members.map((member) => ({
+        id: member.id,
+        name: member.name,
+        email: member.email,
+        role: normalizeRole(member.role),
+        last_login_at: iso(member.lastLoginAt),
+        is_current_user: member.id === (req.leadSprintUserId ?? USER_ID),
+      })),
+      invitations: invitations.map((inv) => ({
+        id: inv.id,
+        email: inv.email,
+        role: normalizeRole(inv.role),
+        status: inv.status === "accepted" || inv.status === "revoked" ? inv.status : "pending",
+        invited_by: inv.invitedBy,
+        created_at: inv.createdAt.toISOString(),
+      })),
+    }),
+  );
+});
+
+router.post("/team/invitations", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin"]))) return;
+  const body = InviteTeamMemberBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
+  const normalizedEmail = body.data.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    res.status(400).json({ error: "Please enter a valid email address." });
+    return;
+  }
+  const [existingMember] = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(and(eq(usersTable.businessId, BUSINESS_ID), sql`lower(${usersTable.email}) = ${normalizedEmail}`))
+    .limit(1);
+  if (existingMember) {
+    res.status(409).json({ error: "This email is already an active member of this workspace." });
+    return;
+  }
+
+  const inviterId = req.leadSprintUserId ?? USER_ID;
+  const [inviter] = await db
+    .select({ name: usersTable.name, email: usersTable.email })
+    .from(usersTable)
+    .where(eq(usersTable.id, inviterId))
+    .limit(1);
+  const invitedBy = inviter?.name || inviter?.email || "Workspace admin";
+
+  const [existingInvite] = await db
+    .select()
+    .from(workspaceInvitationsTable)
+    .where(
+      and(
+        eq(workspaceInvitationsTable.businessId, BUSINESS_ID),
+        sql`lower(${workspaceInvitationsTable.email}) = ${normalizedEmail}`,
+      ),
+    )
+    .limit(1);
+
+  let invitation: typeof workspaceInvitationsTable.$inferSelect;
+  if (existingInvite) {
+    const [updated] = await db
+      .update(workspaceInvitationsTable)
+      .set({
+        role: body.data.role,
+        status: "pending",
+        invitedBy,
+        createdAt: new Date(),
+        acceptedAt: null,
+      })
+      .where(eq(workspaceInvitationsTable.id, existingInvite.id))
+      .returning();
+    invitation = updated;
+  } else {
+    const [created] = await db
+      .insert(workspaceInvitationsTable)
+      .values({
+        id: id("invite"),
+        businessId: BUSINESS_ID,
+        email: normalizedEmail,
+        role: body.data.role,
+        invitedBy,
+        status: "pending",
+      })
+      .returning();
+    invitation = created;
+  }
+
+  const business = await getBusiness(BUSINESS_ID);
+  const signUpUrl = `${resolveReturnBaseUrl(req)}/sign-up`;
+  Promise.resolve()
+    .then(() =>
+      sendBusinessAlertEmail(
+        normalizedEmail,
+        `You're invited to ${business?.name ?? "LeadSprint"} as ${body.data.role}`,
+        [
+          `${invitedBy} invited you to join ${business?.name ?? "LeadSprint"} as a workspace ${body.data.role}.`,
+          `Sign in or create your account with ${normalizedEmail} at ${signUpUrl} to join automatically.`,
+        ],
+      ),
+    )
+    .catch((err) => req.log?.warn?.({ err }, "Team invitation email could not be sent"));
+
+  res.status(201).json(
+    InviteTeamMemberResponse.parse({
+      id: invitation.id,
+      email: invitation.email,
+      role: normalizeRole(invitation.role),
+      status: "pending",
+      invited_by: invitation.invitedBy,
+      created_at: invitation.createdAt.toISOString(),
+    }),
+  );
+});
+
+router.delete("/team/invitations/:id", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin"]))) return;
+  const params = RevokeTeamInvitationParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+  const [updated] = await db
+    .update(workspaceInvitationsTable)
+    .set({ status: "revoked" })
+    .where(
+      and(
+        eq(workspaceInvitationsTable.id, params.data.id),
+        eq(workspaceInvitationsTable.businessId, BUSINESS_ID),
+      ),
+    )
+    .returning({ id: workspaceInvitationsTable.id });
+  if (!updated) { res.status(404).json({ error: "Invitation not found" }); return; }
+  res.sendStatus(204);
+});
+
+router.patch("/team/members/:id", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  const callerRole = await requireRoles(req, res, ["owner", "admin"]);
+  if (!callerRole) return;
+  const params = UpdateTeamMemberRoleParams.safeParse(req.params);
+  const body = UpdateTeamMemberRoleBody.safeParse(req.body);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+  if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
+
+  const [target] = await db
+    .select()
+    .from(usersTable)
+    .where(and(eq(usersTable.id, params.data.id), eq(usersTable.businessId, BUSINESS_ID)))
+    .limit(1);
+  if (!target) { res.status(404).json({ error: "Team member not found" }); return; }
+
+  if (body.data.role === "owner" && callerRole !== "owner") {
+    res.status(403).json({ error: "Only an existing workspace owner can grant the owner role." });
+    return;
+  }
+  if (target.role === "owner" && body.data.role !== "owner") {
+    const owners = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(and(eq(usersTable.businessId, BUSINESS_ID), eq(usersTable.role, "owner")));
+    if (owners.length <= 1) {
+      res.status(400).json({ error: "Workspace must keep at least one owner." });
+      return;
+    }
+  }
+
+  const [updated] = await db
+    .update(usersTable)
+    .set({ role: body.data.role })
+    .where(and(eq(usersTable.id, params.data.id), eq(usersTable.businessId, BUSINESS_ID)))
+    .returning();
+
+  res.json(
+    UpdateTeamMemberRoleResponse.parse({
+      id: updated.id,
+      name: updated.name,
+      email: updated.email,
+      role: normalizeRole(updated.role),
+      last_login_at: iso(updated.lastLoginAt),
+      is_current_user: updated.id === (req.leadSprintUserId ?? USER_ID),
+    }),
+  );
+});
+
+router.delete("/team/members/:id", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin"]))) return;
+  const params = RemoveTeamMemberParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+
+  if (params.data.id === (req.leadSprintUserId ?? USER_ID)) {
+    res.status(400).json({ error: "You cannot remove your own account from the workspace." });
+    return;
+  }
+  const [target] = await db
+    .select()
+    .from(usersTable)
+    .where(and(eq(usersTable.id, params.data.id), eq(usersTable.businessId, BUSINESS_ID)))
+    .limit(1);
+  if (!target) { res.status(404).json({ error: "Team member not found" }); return; }
+  if (target.role === "owner") {
+    res.status(400).json({ error: "Demote this owner before removing them from the workspace." });
+    return;
+  }
+
+  await db
+    .delete(usersTable)
+    .where(and(eq(usersTable.id, params.data.id), eq(usersTable.businessId, BUSINESS_ID)));
+  res.sendStatus(204);
+});
+
+router.get("/billing", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  const role = await resolveRole(req);
+  const overview = await buildBillingOverview(BUSINESS_ID, role);
+  if (!overview) { res.status(404).json({ error: "Business not found" }); return; }
+  res.json(GetBillingResponse.parse(overview));
+});
+
+router.patch("/billing/limits", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  const role = await requireRoles(req, res, ["owner", "admin"]);
+  if (!role) return;
+  const body = UpdateBillingLimitsBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
+
+  const updates: Partial<typeof businessesTable.$inferInsert> = { updatedAt: new Date() };
+  if (body.data.monthly_minute_cap !== undefined) {
+    updates.monthlyMinuteCap = Math.round(body.data.monthly_minute_cap);
+  }
+  if (body.data.enforce_minute_cap !== undefined) {
+    updates.enforceMinuteCap = body.data.enforce_minute_cap;
+  }
+  const [updated] = await db
+    .update(businessesTable)
+    .set(updates)
+    .where(eq(businessesTable.id, BUSINESS_ID))
+    .returning({ id: businessesTable.id });
+  if (!updated) { res.status(404).json({ error: "Business not found" }); return; }
+
+  const overview = await buildBillingOverview(BUSINESS_ID, role);
+  res.json(UpdateBillingLimitsResponse.parse(overview));
+});
+
+router.post("/billing/checkout", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin"]))) return;
+  const body = CreateBillingCheckoutBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
+  const business = await getBusiness(BUSINESS_ID);
+  if (!business) { res.status(404).json({ error: "Business not found" }); return; }
+  if (!hasStripeConfig()) {
+    res.status(409).json({
+      error: "Stripe billing is not configured on this server yet. Set STRIPE_SECRET_KEY and STRIPE_PRICE_* environment variables to enable checkout.",
+    });
+    return;
+  }
+  const [user] = await db
+    .select({ email: usersTable.email })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.leadSprintUserId ?? USER_ID))
+    .limit(1);
+  try {
+    const session = await createStripeCheckoutSession({
+      businessId: business.id,
+      businessName: business.name,
+      customerEmail: user?.email,
+      stripeCustomerId: business.stripeCustomerId,
+      planTier: body.data.plan_tier,
+      returnBaseUrl: resolveReturnBaseUrl(req),
+    });
+    res.json(CreateBillingCheckoutResponse.parse(session));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not create Stripe checkout session.";
+    res.status(502).json({ error: message });
+  }
+});
+
+router.post("/billing/portal", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin"]))) return;
+  const business = await getBusiness(BUSINESS_ID);
+  if (!business) { res.status(404).json({ error: "Business not found" }); return; }
+  if (!hasStripeConfig()) {
+    res.status(409).json({
+      error: "Stripe billing is not configured on this server yet. Set STRIPE_SECRET_KEY to enable the Stripe Customer Portal.",
+    });
+    return;
+  }
+  if (!business.stripeCustomerId) {
+    res.status(400).json({
+      error: "No Stripe customer record is linked to this workspace yet. Complete checkout for a plan first.",
+    });
+    return;
+  }
+  try {
+    const session = await createStripePortalSession({
+      stripeCustomerId: business.stripeCustomerId,
+      returnBaseUrl: resolveReturnBaseUrl(req),
+    });
+    res.json(CreateBillingPortalResponse.parse(session));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not open Stripe customer portal.";
+    res.status(502).json({ error: message });
+  }
 });
 
 router.get("/activity", async (req, res): Promise<void> => {
   const BUSINESS_ID = scopedBusinessId(req);
-  const query = GetActivityQueryParams.safeParse(req.query);
+  const rawQuery: Record<string, unknown> = { ...req.query };
+  if (typeof rawQuery.unresolved === "string") {
+    rawQuery.unresolved = rawQuery.unresolved === "true";
+  }
+  const query = GetActivityQueryParams.safeParse(rawQuery);
   if (!query.success) { res.status(400).json({ error: query.error.message }); return; }
-  const rows = await db.select().from(activitiesTable).where(eq(activitiesTable.businessId, BUSINESS_ID)).orderBy(desc(activitiesTable.createdAt)).limit(query.data.limit ?? 8);
-  res.json(GetActivityResponse.parse(rows.map((row) => ({ id: row.id, type: row.type, title: row.title, detail: row.detail, created_at: row.createdAt.toISOString() }))));
+  const filters = [eq(activitiesTable.businessId, BUSINESS_ID)];
+  if (query.data.type) {
+    filters.push(eq(activitiesTable.type, query.data.type));
+  }
+  if (query.data.unresolved === true) {
+    filters.push(isNull(activitiesTable.resolvedAt));
+  }
+  const rows = await db
+    .select()
+    .from(activitiesTable)
+    .where(and(...filters))
+    .orderBy(desc(activitiesTable.createdAt))
+    .limit(query.data.limit ?? 8);
+  res.json(GetActivityResponse.parse(rows.map(activityDto)));
+});
+
+router.post("/activity/:id/resolve", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin", "operator"]))) return;
+  const params = ResolveActivityParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+
+  const [actor] = await db
+    .select({ name: usersTable.name, email: usersTable.email })
+    .from(usersTable)
+    .where(eq(usersTable.id, req.leadSprintUserId ?? USER_ID))
+    .limit(1);
+  const resolvedBy = actor?.name || actor?.email || "Operator";
+
+  const [updated] = await db
+    .update(activitiesTable)
+    .set({ resolvedAt: new Date(), resolvedBy })
+    .where(and(eq(activitiesTable.id, params.data.id), eq(activitiesTable.businessId, BUSINESS_ID)))
+    .returning();
+  if (!updated) { res.status(404).json({ error: "Activity not found" }); return; }
+  res.json(ResolveActivityResponse.parse(activityDto(updated)));
+});
+
+router.post("/activity/:id/reopen", async (req, res): Promise<void> => {
+  const BUSINESS_ID = scopedBusinessId(req);
+  if (!(await requireRoles(req, res, ["owner", "admin", "operator"]))) return;
+  const params = ReopenActivityParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+
+  const [updated] = await db
+    .update(activitiesTable)
+    .set({ resolvedAt: null, resolvedBy: null })
+    .where(and(eq(activitiesTable.id, params.data.id), eq(activitiesTable.businessId, BUSINESS_ID)))
+    .returning();
+  if (!updated) { res.status(404).json({ error: "Activity not found" }); return; }
+  res.json(ReopenActivityResponse.parse(activityDto(updated)));
 });
 
 router.get("/today", async (_req, res): Promise<void> => {
@@ -800,13 +1781,21 @@ router.get("/today", async (_req, res): Promise<void> => {
       and(
         eq(activitiesTable.businessId, BUSINESS_ID),
         eq(activitiesTable.type, "message"),
+        isNull(activitiesTable.resolvedAt),
         gte(activitiesTable.createdAt, weekAgo),
       ),
     );
 
+  const market = business?.market === "IN" ? "IN" : "US";
   const warnings = [
-    ...(hasRetellConfigForMarket() ? [] : ["Retell live calling is not configured; calls stay in safe demo mode"]),
-    ...(hasCalConfig() ? [] : ["Cal.com live booking is not configured; availability stays simulated"]),
+    ...(hasRetellConfigForMarket(market, {
+      apiKey: decryptCredential(business?.retellApiKeyEncrypted),
+      agentId: business?.retellAgentId,
+      fromNumber: business?.outboundFromNumber,
+    })
+      ? []
+      : ["Retell live calling is not configured; calls stay in safe demo mode"]),
+    ...(hasCalConfig(business) ? [] : ["Cal.com live booking is not configured; availability stays simulated"]),
     ...(business?.market === "IN" && !hasTwilioRoute("IN") ? ["India telephony route is not configured"] : []),
     ...(business?.market !== "IN" && !hasTwilioRoute("US") ? ["US telephony route is not configured"] : []),
   ];
@@ -823,7 +1812,7 @@ router.get("/today", async (_req, res): Promise<void> => {
     },
     setup_warnings: warnings,
     upcoming,
-    recent_activity: activities.map((row) => ({ id: row.id, type: row.type, title: row.title, detail: row.detail, created_at: row.createdAt.toISOString() })),
+    recent_activity: activities.map(activityDto),
   }));
 });
 
@@ -887,8 +1876,18 @@ router.get("/usage", async (_req, res): Promise<void> => {
   // Monthly period row, created at zero on first use — the label comes
   // from the row's own periodStart, so it can never drift from the
   // numbers the way the old hard-coded "September 2026" did.
-  const usage = await getCurrentUsageRow(db, BUSINESS_ID);
-  res.json(GetUsageResponse.parse({ period_label: periodLabel(usage.periodStart), voice_minutes: Number(usage?.voiceMinutes ?? 0), included_minutes: 300, sms_count: usage?.smsCount ?? 0, booking_count: usage?.bookingCount ?? 0, estimated_cost: Number(usage?.estimatedCost ?? 0) }));
+  const [usage, business] = await Promise.all([
+    getCurrentUsageRow(db, BUSINESS_ID),
+    getBusiness(BUSINESS_ID),
+  ]);
+  res.json(GetUsageResponse.parse({ period_label: periodLabel(usage.periodStart), voice_minutes: Number(usage?.voiceMinutes ?? 0), included_minutes: business?.monthlyMinuteCap ?? 300, sms_count: usage?.smsCount ?? 0, booking_count: usage?.bookingCount ?? 0, estimated_cost: Number(usage?.estimatedCost ?? 0) }));
 });
+
+router.use(
+  createMultiBusinessRouter({
+    scopedBusinessId,
+    ensureDemoSeedIfEnabled,
+  }),
+);
 
 export default router;

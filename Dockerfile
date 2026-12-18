@@ -1,84 +1,59 @@
-# syntax=docker/dockerfile:1
 #
-# Production image for LeadSprint. Builds the API server (esbuild bundle)
-# and the operator console (Vite static build), then serves both from a
-# single Express process on a single port — the shape Coolify's "Git
-# Repository" resource expects (one app, one port), per the deploy sheet.
+# Production image for LeadSprint: the API (esbuild bundle) and the operator
+# console (Vite build) served by one Node process on one port.
 #
-# Build:  docker build -t leadsprint .
-# Run:    docker run -p 5000:5000 --env-file .env leadsprint
+#   docker build -t leadsprint --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_live_... .
+#   docker run -p 5000:5000 --env-file .env leadsprint
 #
-# All required runtime environment variables are documented in
-# .env.example and docs/leadsprint-provider-setup.md. None are baked into
-# this image — they're supplied at deploy time (Coolify's environment
-# variables UI, or `--env-file` locally).
+# Coolify: use docker-compose.yml (app + Postgres + nightly backups), or this
+# Dockerfile alone with an external Postgres. See docs/deploy-coolify.md.
+# No secrets are baked into the image; the only build-time values are the
+# public Clerk key and the demo-auth switch, which must stay false.
 
-FROM node:24-bookworm-slim AS base
-# Pinned so a build today and a build next month resolve with the same pnpm
-# (an unpinned corepack default floats with the base image). Bump deliberately.
-ARG PNPM_VERSION=12.5.1
-RUN npm install --global "pnpm@${PNPM_VERSION}"
+FROM node:24-bookworm-slim AS deps
 WORKDIR /repo
-
-# ---- install workspace dependencies -----------------------------------
-FROM base AS deps
-COPY pnpm-workspace.yaml pnpm-lock.yaml package.json .npmrc ./
+COPY package.json package-lock.json ./
 COPY tsconfig.json tsconfig.base.json ./
 COPY lib ./lib
 COPY artifacts ./artifacts
 COPY scripts ./scripts
-# --frozen-lockfile: ship exactly the dependency versions CI tested. A stale
-# lockfile must fail the build, not silently resolve newer packages.
-RUN pnpm install --frozen-lockfile
+# npm ci: install exactly what package-lock.json says, or fail.
+RUN npm ci --no-audit --no-fund
 
-# ---- typecheck + build --------------------------------------------------
 FROM deps AS build
 ARG VITE_LEADSPRINT_DEMO_AUTH=false
 ARG VITE_CLERK_PUBLISHABLE_KEY=""
-ENV VITE_LEADSPRINT_DEMO_AUTH=${VITE_LEADSPRINT_DEMO_AUTH}
-ENV VITE_CLERK_PUBLISHABLE_KEY=${VITE_CLERK_PUBLISHABLE_KEY}
-ENV NODE_ENV=production
-# Required at Vite config-load time for the operator console build.
-# BASE_PATH=/ means assets are served from the app root, which matches
-# serving the SPA directly from Express (see STATIC_DIR below) rather than
-# behind a sub-path proxy.
-ENV PORT=5000
-ENV BASE_PATH=/
-# Fail fast on a console build that can never work in this image. The API
-# refuses demo auth when NODE_ENV=production, so a demo-auth console would
-# 401 on every request. An empty Clerk key is only a warning: the console then
-# says "Sign-in is not configured" instead of failing the whole deploy.
+ARG VITE_CLERK_PROXY_URL=""
+ENV VITE_LEADSPRINT_DEMO_AUTH=${VITE_LEADSPRINT_DEMO_AUTH} \
+    VITE_CLERK_PUBLISHABLE_KEY=${VITE_CLERK_PUBLISHABLE_KEY} \
+    VITE_CLERK_PROXY_URL=${VITE_CLERK_PROXY_URL} \
+    NODE_ENV=production PORT=5000 BASE_PATH=/
+# A demo-auth console can never sign in against a production API, so refuse it.
 RUN if [ "${VITE_LEADSPRINT_DEMO_AUTH}" = "true" ]; then \
-      echo "ERROR: VITE_LEADSPRINT_DEMO_AUTH=true cannot be used for a production image (the API refuses demo auth when NODE_ENV=production). Set it to false." >&2; \
-      exit 1; \
+      echo "ERROR: VITE_LEADSPRINT_DEMO_AUTH=true is not allowed in a production image." >&2; exit 1; \
     fi; \
     if [ -z "${VITE_CLERK_PUBLISHABLE_KEY}" ]; then \
-      echo "WARNING: VITE_CLERK_PUBLISHABLE_KEY is empty. Nobody will be able to sign in. Set it as a BUILD-time variable and redeploy." >&2; \
+      echo "WARNING: VITE_CLERK_PUBLISHABLE_KEY is empty, so nobody can sign in. Set it as a build variable." >&2; \
     fi
-RUN pnpm run typecheck
-RUN pnpm --filter "@workspace/api-server" run build
-RUN pnpm --filter "@workspace/leadsprint" run build
+RUN npm run typecheck && npm run build
+# Keep only runtime dependencies (nodemailer and friends are left external).
+RUN npm prune --omit=dev --no-audit --no-fund \
+ && rm -rf artifacts/*/src
 
-# Drop devDependencies from the workspace node_modules before shipping.
-RUN pnpm install --frozen-lockfile --prod
-
-# ---- runtime -------------------------------------------------------------
 FROM node:24-bookworm-slim AS runtime
 WORKDIR /repo
-ENV NODE_ENV=production
-# Run as the image's unprivileged `node` user, not root: a compromised
-# process must not be able to rewrite the bundle, install packages, or
-# touch anything else on the container filesystem. The app only needs to
-# read /repo (bundle + static SPA) and listen on unprivileged port 5000.
+ENV NODE_ENV=production \
+    PORT=5000 \
+    STATIC_DIR=/repo/artifacts/leadsprint/dist/public \
+    ENABLE_INTERNAL_WORKER=true
+# tini reaps zombies and forwards SIGTERM so in-flight calls finish on redeploy.
+RUN apt-get update && apt-get install -y --no-install-recommends tini \
+ && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=node:node /repo /repo
+# Unprivileged user: the process can read its bundle but not rewrite it.
 USER node
-
-ENV STATIC_DIR=/repo/artifacts/leadsprint/dist/public
-ENV PORT=5000
 EXPOSE 5000
-
-# Coolify / Docker healthcheck — matches GET /api/healthz (routes/health.ts)
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||5000)+'/api/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]
