@@ -34,6 +34,12 @@ describe("production boot check", () => {
     expect(checkProductionConfig({ ...good, INTAKE_ALLOW_GLOBAL_SECRET: "true", LEAD_INTAKE_WEBHOOK_SECRET: "abc" }).errors).toHaveLength(1);
   });
 
+  it("refuses a malformed per-minute voice rate and accepts a real one", () => {
+    expect(checkProductionConfig({ ...good, VOICE_COST_PER_MINUTE: "15 cents" }).errors).toHaveLength(1);
+    expect(checkProductionConfig({ ...good, VOICE_COST_PER_MINUTE: "0" }).errors).toHaveLength(1);
+    expect(checkProductionConfig({ ...good, VOICE_COST_PER_MINUTE: "0.15" }).errors).toEqual([]);
+  });
+
   it("warns when nothing would dispatch queued calls", () => {
     const { warnings } = checkProductionConfig({ ...good, ENABLE_INTERNAL_WORKER: "" });
     expect(warnings.some((w) => w.includes("never be dispatched"))).toBe(true);

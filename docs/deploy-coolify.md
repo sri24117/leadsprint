@@ -44,6 +44,7 @@ Paste these in the resource's **Environment Variables** tab. Coolify generates `
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `ALERT_EMAIL` | recommended | no | Any SMTP provider (Brevo, Postmark, SES, Zoho). Alerts and lead notifications are emailed. |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PILOT`, `STRIPE_PRICE_GROWTH`, `STRIPE_PRICE_SCALE` | to charge customers | no | From the Stripe dashboard |
 | `RETELL_*`, `TWILIO_*`, `CALCOM_*` | for live calls | no | Deployment-wide defaults. Each customer workspace can also store its own keys in **Integrations**. See `docs/leadsprint-provider-setup.md`. |
+| `VOICE_COST_PER_MINUTE` | recommended | no | What one voice minute costs this customer in US dollars (LLM + voice + telephony on their Retell agent), such as `0.15`. Used for the usage meter, billing page and weekly report. Defaults to `0.12`. |
 | `WEEKLY_REPORT_HOUR_UTC` | no | no | Hour for Monday's report email. `3` = 08:30 IST, `14` = 09:00 US Eastern. |
 
 **The app refuses to start** in production if a required value is missing, if

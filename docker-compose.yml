@@ -39,6 +39,7 @@ services:
       LEADSPRINT_KILL_SWITCH: ${LEADSPRINT_KILL_SWITCH:-false}
       # Providers: optional at boot; live calling stays off until they are set.
       RETELL_API_KEY: ${RETELL_API_KEY:-}
+      VOICE_COST_PER_MINUTE: ${VOICE_COST_PER_MINUTE:-}
       RETELL_AGENT_ID: ${RETELL_AGENT_ID:-}
       RETELL_WEBHOOK_SECRET: ${RETELL_WEBHOOK_SECRET:-}
       RETELL_FROM_NUMBER: ${RETELL_FROM_NUMBER:-}

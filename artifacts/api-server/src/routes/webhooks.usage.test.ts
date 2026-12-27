@@ -176,6 +176,18 @@ describe("Retell webhook usage accounting", () => {
     expect(call?.summary).toContain("Williamsburg");
   });
 
+  it("bills at this deployment's VOICE_COST_PER_MINUTE when it is set", async () => {
+    process.env["VOICE_COST_PER_MINUTE"] = "0.31";
+    try {
+      await postRetell(callEnded());
+      const billed = await usage();
+      expect(billed.minutes).toBe(1);
+      expect(billed.cost).toBeCloseTo(0.31, 5);
+    } finally {
+      delete process.env["VOICE_COST_PER_MINUTE"];
+    }
+  });
+
   it("does not bill a repeated terminal report in a later status update", async () => {
     await postRetell(callEnded());
     await postRetell(callAnalyzed());

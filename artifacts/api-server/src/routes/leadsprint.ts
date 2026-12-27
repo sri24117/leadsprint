@@ -98,7 +98,7 @@ import {
   enqueueCallForLead,
   isRetryableBlock,
 } from "../lib/callQueue";
-import { getCurrentUsageRow, periodLabel, VOICE_COST_PER_MINUTE } from "../lib/usage";
+import { getCurrentUsageRow, periodLabel, voiceCostPerMinute } from "../lib/usage";
 import {
   AvailabilityError,
   BookingError,
@@ -1866,7 +1866,7 @@ router.get("/reports/weekly", async (_req, res): Promise<void> => {
     transfer_rate: transferRate,
     failed_actions: callStats?.failedActions ?? 0,
     voice_minutes: voiceMinutes,
-    estimated_provider_cost: Number((voiceMinutes * VOICE_COST_PER_MINUTE).toFixed(2)),
+    estimated_provider_cost: Number((voiceMinutes * voiceCostPerMinute()).toFixed(2)),
   }));
 });
 

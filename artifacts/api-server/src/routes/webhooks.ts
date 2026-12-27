@@ -32,7 +32,7 @@ import {
   enqueueCallForLead,
   intakeIdempotencyKey,
 } from "../lib/callQueue";
-import { recordVoiceUsage, VOICE_COST_PER_MINUTE } from "../lib/usage";
+import { recordVoiceUsage, voiceCostPerMinute } from "../lib/usage";
 import { createWebhookLimiter } from "../middlewares/rateLimit";
 import { classifyUrgency, getProfile, isOutOfArea, validateDetails } from "../lib/verticals";
 import { sendBusinessAlertEmail } from "../lib/mailer";
@@ -605,7 +605,7 @@ router.post("/webhooks/retell", async (req, res): Promise<void> => {
     if (firstReportedDuration) {
       // Attributed to the current month's usage row (created on demand),
       // never spread across periods by a bare business-wide update.
-      await recordVoiceUsage(db, businessId, duration / 60, VOICE_COST_PER_MINUTE);
+      await recordVoiceUsage(db, businessId, duration / 60, voiceCostPerMinute());
     }
 
     if (terminal) {
