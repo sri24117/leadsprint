@@ -9,6 +9,7 @@ import {
   usageTable,
   workspaceInvitationsTable,
 } from "@workspace/db";
+import { hasStripeConfig } from "../lib/stripe";
 
 export type WorkspaceRole = "owner" | "admin" | "operator" | "viewer";
 
@@ -109,6 +110,7 @@ export async function requireAuth(
           projectName: "Configure your first campaign",
           approvedFaq: "",
           qualificationQuestions: [],
+          billingStatus: hasStripeConfig() ? "trialing" : "active",
           escalationRules:
             "Transfer questions outside approved business information to a human.",
         })
@@ -217,6 +219,7 @@ export async function requireAuth(
         projectName: "Configure your first campaign",
         approvedFaq: "",
         qualificationQuestions: [],
+        billingStatus: hasStripeConfig() ? "trialing" : "active",
         escalationRules:
           "Transfer questions outside approved business information to a human.",
       })

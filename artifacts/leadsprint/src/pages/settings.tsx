@@ -359,6 +359,25 @@ export default function SettingsPage() {
       )}
       <SetupChecklist compact />
 
+      <div className="flex flex-wrap items-center gap-1.5" aria-label="Jump to section">
+        {[
+          ['settings-business', 'Business'],
+          ['settings-providers', 'Providers'],
+          ['settings-webhook', 'Webhooks'],
+          ['settings-policy', 'Policy & Hours'],
+          ['settings-language', 'Approved language'],
+        ].map(([id, label]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2.5 py-1 text-xs font-medium text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))]"
+          >
+            {label}
+          </a>
+        ))}
+      </div>
+
+      <div id="settings-business">
       <Section
         title="Business context"
         description="How LeadSprint speaks for your desk."
@@ -479,6 +498,8 @@ export default function SettingsPage() {
         </div>
       </Section>
 
+      </div>
+      <div id="settings-providers">
       <Section
         title="Telephony & calendar isolation"
         description="Dedicated outbound caller ID, Retell agent, and Cal.com calendar credentials scoped strictly to this business so clients never share a number or calendar."
@@ -623,6 +644,8 @@ export default function SettingsPage() {
         </div>
       </Section>
 
+      </div>
+      <div id="settings-webhook">
       <Section
         title="Lead intake webhook secret"
         description="Per-tenant secret for POST /api/webhooks/intake. Once generated, global fallback secrets are disabled for this workspace and fresh timestamps (±5m) + replay deduplication are strictly enforced."
@@ -801,6 +824,8 @@ export default function SettingsPage() {
         </div>
       </Section>
 
+      </div>
+      <div id="settings-policy">
       <Section title="Policy controls" description="Guardrails for safe follow-through.">
         <div className="mt-5 space-y-4">
           <div className="space-y-2">
@@ -871,6 +896,8 @@ export default function SettingsPage() {
         </div>
       </Section>
 
+      </div>
+      <div id="settings-language">
       <Section title="Approved language" description="Keep the assistant inside the lines your team trusts.">
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <div className="space-y-2">
@@ -908,6 +935,7 @@ export default function SettingsPage() {
           />
         </div>
       </Section>
+      </div>
     </form>
   );
 }

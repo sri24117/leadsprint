@@ -108,7 +108,7 @@ import {
 } from "../lib/appointments";
 import { sendBusinessAlertEmail } from "../lib/mailer";
 import {
-  OVERAGE_RATE_PER_MINUTE,
+  PLAN_INCLUDED_MINUTES,
   createStripeCheckoutSession,
   createStripePortalSession,
   generateIntakeSecret,
@@ -116,6 +116,7 @@ import {
   maskIntakeSecret,
   normalizeBillingStatus,
   normalizePlanTier,
+  overageRateForTier,
   safeHttpsUrl,
 } from "../lib/stripe";
 import {
@@ -698,20 +699,21 @@ async function buildBillingOverview(businessId: string, role: WorkspaceRole) {
     .orderBy(desc(usageTable.periodStart))
     .limit(12);
 
+  const planTier = normalizePlanTier(business.planTier);
   const used = Number(currentUsage?.voiceMinutes ?? 0);
-  const cap = business.monthlyMinuteCap ?? 300;
+  const cap = business.monthlyMinuteCap ?? PLAN_INCLUDED_MINUTES[planTier];
   const remaining = Math.max(0, Number((cap - used).toFixed(2)));
   const capReached = Boolean(business.enforceMinuteCap && cap > 0 && used >= cap);
 
   return {
-    plan_tier: normalizePlanTier(business.planTier),
+    plan_tier: planTier,
     billing_status: normalizeBillingStatus(business.billingStatus),
     monthly_minute_cap: cap,
     enforce_minute_cap: Boolean(business.enforceMinuteCap),
     cap_reached: capReached,
     voice_minutes_used: Number(used.toFixed(2)),
     minutes_remaining: remaining,
-    overage_rate_per_minute: OVERAGE_RATE_PER_MINUTE,
+    overage_rate_per_minute: overageRateForTier(planTier),
     current_period_label: periodLabel(currentUsage.periodStart),
     estimated_cost: Number(currentUsage?.estimatedCost ?? 0),
     stripe_configured: hasStripeConfig(),
@@ -1572,6 +1574,28 @@ router.patch("/billing/limits", async (req, res): Promise<void> => {
   if (!role) return;
   const body = UpdateBillingLimitsBody.safeParse(req.body);
   if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
+
+  const business = await getBusiness(BUSINESS_ID);
+  if (!business) { res.status(404).json({ error: "Business not found" }); return; }
+
+  const planTier = normalizePlanTier(business.planTier);
+  const planMaxMinutes = PLAN_INCLUDED_MINUTES[planTier];
+
+  if (body.data.monthly_minute_cap !== undefined) {
+    const requestedCap = Math.round(body.data.monthly_minute_cap);
+    if (requestedCap > planMaxMinutes) {
+      res.status(403).json({
+        error: `Your ${planTier} plan includes up to ${planMaxMinutes.toLocaleString()} voice minutes/month. Upgrade your plan in Billing to raise the cap.`,
+      });
+      return;
+    }
+  }
+  if (body.data.enforce_minute_cap === false) {
+    res.status(403).json({
+      error: `Hard minute stops cannot be disabled on self-managed plans (${planTier}). Upgrade your plan to increase your monthly allocation.`,
+    });
+    return;
+  }
 
   const updates: Partial<typeof businessesTable.$inferInsert> = { updatedAt: new Date() };
   if (body.data.monthly_minute_cap !== undefined) {

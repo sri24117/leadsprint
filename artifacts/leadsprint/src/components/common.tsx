@@ -36,25 +36,25 @@ export function initials(name = '') {
 }
 
 export function scoreTone(score?: string) {
-  if (score === 'hot') return 'border-[#d6383e]/30 bg-[#d6383e]/10 text-[#d6383e]';
-  if (score === 'warm') return 'border-[#b36b00]/30 bg-[#b36b00]/10 text-[#b36b00]';
-  return 'border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface-soft,#edf5f7)] text-[var(--prise-text-secondary,#607681)]';
+  if (score === 'hot') return 'border-red-200 bg-red-50 text-red-700';
+  if (score === 'warm') return 'border-amber-200 bg-amber-50 text-amber-700';
+  return 'border-[var(--prise-border)] bg-[var(--prise-surface-soft)] text-[var(--prise-text-secondary)]';
 }
 
 export function statusTone(status?: string) {
   if (status === 'qualified' || status === 'confirmed' || status === 'completed') {
-    return 'border-[#23875b]/30 bg-[#23875b]/10 text-[#23875b]';
+    return 'border-emerald-200 bg-emerald-50 text-emerald-700';
   }
   if (status === 'failed' || status === 'cancelled' || status === 'policy_blocked') {
-    return 'border-[#d6383e]/30 bg-[#d6383e]/10 text-[#d6383e]';
+    return 'border-red-200 bg-red-50 text-red-700';
   }
   if (status === 'in_progress' || status === 'queued' || status === 'booked') {
-    return 'border-[#b36b00]/30 bg-[#b36b00]/10 text-[#b36b00]';
+    return 'border-amber-200 bg-amber-50 text-amber-700';
   }
-  return 'border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface-soft,#edf5f7)] text-[var(--prise-text-secondary,#607681)]';
+  return 'border-[var(--prise-border)] bg-[var(--prise-surface-soft)] text-[var(--prise-text-secondary)]';
 }
 
-/* ---------------- PrISE Card Component ---------------- */
+/* ---------------- Minimal Flat Card Component ---------------- */
 
 export function Card({
   children,
@@ -63,7 +63,7 @@ export function Card({
 }: React.HTMLAttributes<HTMLElement>) {
   return (
     <section
-      className={`rounded-[var(--radius-card,20px)] border border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface,#ffffff)] p-5 sm:p-6 shadow-[var(--shadow-card,0_10px_30px_rgb(30_73_91_/_8%))] transition-all ${className}`}
+      className={`rounded-xl border border-[var(--prise-border)] bg-[var(--prise-surface)] p-5 ${className}`}
       {...props}
     >
       {children}
@@ -71,7 +71,7 @@ export function Card({
   );
 }
 
-/* ---------------- PrISE Button Component ---------------- */
+/* ---------------- Crisp Button Component (44px mobile, 36px desktop) ---------------- */
 
 export function Button({
   children,
@@ -87,23 +87,23 @@ export function Button({
   [key: string]: unknown;
 }) {
   const base =
-    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-button,12px)] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--prise-primary)] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:shrink-0';
+    'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--prise-primary)] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:shrink-0';
   const styles = {
     primary:
-      'bg-[var(--prise-primary,#347f9b)] text-white border border-[var(--prise-primary,#347f9b)] hover:bg-[var(--prise-primary-dark,#1d5b73)] shadow-sm active:scale-[0.99]',
+      'bg-gradient-to-b from-[#5b52f0] to-[#4f46e5] text-white border border-[#4338ca]/30 hover:from-[#4f46e5] hover:to-[#4338ca] shadow-[0_1px_2px_rgba(15,23,42,0.08),0_3px_10px_rgba(79,70,229,0.22)]',
     secondary:
-      'bg-[var(--prise-surface,#ffffff)] text-[var(--prise-text,#142b36)] border border-[var(--prise-border,#d5e3e8)] hover:bg-[var(--prise-surface-soft,#edf5f7)] shadow-sm active:scale-[0.99]',
+      'bg-[var(--prise-surface)] text-[var(--prise-text)] border border-[var(--prise-border)] hover:bg-[var(--prise-surface-soft)] hover:border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)]',
     quiet:
-      'bg-transparent text-[var(--prise-text-secondary,#607681)] border border-transparent hover:bg-[var(--prise-surface-soft,#edf5f7)] hover:text-[var(--prise-text,#142b36)]',
+      'bg-transparent text-[var(--prise-text-secondary)] border border-transparent hover:bg-[var(--prise-surface-soft)] hover:text-[var(--prise-text)]',
     danger:
-      'bg-[var(--prise-action,#e5393f)] text-white border border-[var(--prise-action,#e5393f)] hover:bg-[#b82e33] shadow-sm active:scale-[0.99]',
+      'bg-gradient-to-b from-rose-500 to-rose-600 text-white border border-rose-700/20 hover:from-rose-600 hover:to-rose-700 shadow-[0_1px_2px_rgba(225,29,72,0.25)]',
     outline:
-      'border border-[var(--prise-border,#d5e3e8)] bg-transparent text-[var(--prise-text,#142b36)] hover:bg-[var(--prise-surface-soft,#edf5f7)] shadow-sm',
+      'border border-[var(--prise-border)] bg-transparent text-[var(--prise-text)] hover:bg-[var(--prise-surface-soft)]',
   };
   const sizes = {
-    default: 'min-h-[44px] px-4 py-2.5 text-sm',
-    sm: 'min-h-[36px] px-3 py-1.5 text-xs',
-    icon: 'h-11 w-11 p-0',
+    default: 'min-h-[44px] md:min-h-[36px] md:h-9 px-3.5 py-2 md:py-1.5 text-sm',
+    sm: 'min-h-[34px] md:min-h-[30px] px-2.5 py-1 text-xs',
+    icon: 'h-9 w-9 p-0',
   };
   return (
     <button
@@ -116,7 +116,7 @@ export function Button({
   );
 }
 
-/* ---------------- PrISE Status Badge & Badges ---------------- */
+/* ---------------- Quiet Status Dot & Tag Badges ---------------- */
 
 export function StatusBadge({
   status,
@@ -128,36 +128,44 @@ export function StatusBadge({
   className?: string;
 }) {
   const normalized = (status || '').toLowerCase();
-  let toneClass = 'bg-[var(--prise-surface-soft,#edf5f7)] text-[var(--prise-text-secondary,#607681)] border border-[var(--prise-border,#d5e3e8)]';
+  let toneClass = 'text-[var(--prise-text-secondary)]';
+  let dotClass = 'bg-zinc-400';
 
   if (['success', 'qualified', 'confirmed', 'completed', 'active', 'good', 'live'].includes(normalized)) {
-    toneClass = 'bg-[#23875b]/10 text-[#23875b] border border-[#23875b]/25';
+    toneClass = 'text-emerald-700';
+    dotClass = 'bg-emerald-500';
   } else if (['warning', 'warm', 'pending', 'in_progress', 'queued', 'booked'].includes(normalized)) {
-    toneClass = 'bg-[#b36b00]/10 text-[#b36b00] border border-[#b36b00]/25';
+    toneClass = 'text-amber-700';
+    dotClass = 'bg-amber-500';
   } else if (['danger', 'alert', 'hot', 'failed', 'cancelled', 'policy_blocked', 'revoked'].includes(normalized)) {
-    toneClass = 'bg-[#d6383e]/10 text-[#d6383e] border border-[#d6383e]/25';
+    toneClass = 'text-rose-700';
+    dotClass = 'bg-rose-500';
   } else if (['info'].includes(normalized)) {
-    toneClass = 'bg-[#287a9b]/10 text-[#287a9b] border border-[#287a9b]/25';
+    toneClass = 'text-indigo-700';
+    dotClass = 'bg-indigo-500';
   }
 
+  const text = label || status || '';
+  const formatted = text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wider ${toneClass} ${className}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
-      {label || status}
+    <span className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${toneClass} ${className}`}>
+      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`} />
+      {formatted}
     </span>
   );
 }
 
 export function Badge({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wider bg-[var(--prise-surface-soft,#edf5f7)] text-[var(--prise-text-secondary,#607681)] border border-[var(--prise-border,#d5e3e8)] ${className}`}>
+    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium bg-[var(--prise-surface-soft)] text-[var(--prise-text-secondary)] border border-[var(--prise-border)] ${className}`}>
       {children}
     </span>
   );
 }
 
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-[12px] bg-[var(--prise-surface-soft,#edf5f7)] ${className}`} />;
+  return <div className={`animate-pulse rounded-lg bg-[var(--prise-surface-soft)] ${className}`} />;
 }
 
 /* ---------------- Empty State & Error State ---------------- */
@@ -174,13 +182,13 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[var(--radius-card,20px)] border border-dashed border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface,#ffffff)]/60 p-8 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--prise-surface-soft,#edf5f7)] text-[var(--prise-primary,#347f9b)]">
-        <Icon size={20} />
+    <div className="flex min-h-[150px] flex-col items-center justify-center rounded-xl border border-dashed border-[var(--prise-border)] bg-[var(--prise-surface)] p-6 text-center">
+      <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--prise-surface-soft)] text-[var(--prise-text-secondary)]">
+        <Icon size={16} />
       </div>
-      <h3 className="font-bold text-[var(--prise-text,#142b36)] text-base">{title}</h3>
-      <p className="mt-1 max-w-sm text-sm leading-relaxed text-[var(--prise-text-secondary,#607681)]">{description}</p>
-      {action && <div className="mt-6">{action}</div>}
+      <h3 className="text-sm font-semibold text-[var(--prise-text)]">{title}</h3>
+      <p className="mt-1 max-w-sm text-xs leading-relaxed text-[var(--prise-text-secondary)]">{description}</p>
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
@@ -233,33 +241,23 @@ export function MetricCard({
   href?: string;
 }) {
   const toneIconStyles = {
-    default: 'bg-[var(--prise-surface-soft,#edf5f7)] text-[var(--prise-primary,#347f9b)]',
-    warm: 'bg-[#b36b00]/10 text-[#b36b00]',
-    alert: 'bg-[#d6383e]/10 text-[#d6383e]',
-    good: 'bg-[#23875b]/10 text-[#23875b]',
-    info: 'bg-[#287a9b]/10 text-[#287a9b]',
+    default: 'text-[var(--prise-text-secondary)]',
+    warm: 'text-amber-600',
+    alert: 'text-red-600',
+    good: 'text-emerald-600',
+    info: 'text-[var(--prise-primary)]',
   };
 
   const content = (
-    <div
-      className="group rounded-[var(--radius-card,20px)] border border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface,#ffffff)] p-5 shadow-[var(--shadow-card,0_10px_30px_rgb(30_73_91_/_8%))] transition-all hover:shadow-[var(--shadow-floating,0_18px_50px_rgb(18_54_69_/_16%))] hover:-translate-y-0.5"
-    >
-      <div className="flex items-start justify-between">
-        <span className={`flex h-10 w-10 items-center justify-center rounded-[14px] ${toneIconStyles[tone]}`}>
-          <Icon size={20} strokeWidth={2.2} />
-        </span>
+    <div className="group rounded-xl border border-[var(--prise-border)] bg-[var(--prise-surface)] px-5 py-4 transition-colors hover:border-zinc-300">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-[var(--prise-text-secondary)]">{label}</p>
+        <Icon size={15} strokeWidth={1.8} className={toneIconStyles[tone]} />
       </div>
-      <div className="mt-4">
-        <strong className="block text-3xl font-extrabold tracking-tight text-[var(--prise-text,#142b36)] font-mono">
-          {value}
-        </strong>
-        <p className="mt-1 text-sm font-bold text-[var(--prise-text,#142b36)]">
-          {label}
-        </p>
-        <p className="mt-0.5 text-xs text-[var(--prise-text-secondary,#607681)]">
-          {detail}
-        </p>
-      </div>
+      <strong className="mt-2 block text-2xl font-bold tracking-tight text-[var(--prise-text)] tabular-nums">
+        {value}
+      </strong>
+      <p className="mt-0.5 text-xs text-[var(--prise-text-muted)]">{detail}</p>
     </div>
   );
 
@@ -390,7 +388,7 @@ export function Drawer({
   );
 }
 
-/* ---------------- Form Controls (44px min height, 12px radius) ---------------- */
+/* ---------------- Form Controls (44px mobile, 36px desktop) ---------------- */
 
 export function Input({
   className = '',
@@ -399,7 +397,7 @@ export function Input({
   return (
     <input
       {...props}
-      className={`flex min-h-[44px] h-11 w-full rounded-[var(--radius-input,12px)] border border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface,#ffffff)] px-3.5 py-2 text-sm text-[var(--prise-text,#142b36)] placeholder:text-[var(--prise-text-muted,#82939c)] outline-none focus:border-transparent focus:ring-2 focus:ring-[var(--prise-primary,#347f9b)] focus:ring-offset-1 disabled:bg-[var(--prise-surface-soft,#edf5f7)] disabled:text-[var(--prise-text-muted,#82939c)] transition-all ${className}`}
+      className={`flex min-h-[44px] h-11 md:min-h-[36px] md:h-9 w-full rounded-lg border border-[var(--prise-border)] bg-[var(--prise-surface)] px-3 py-1.5 text-sm text-[var(--prise-text)] placeholder:text-[var(--prise-text-muted)] outline-none focus:border-[var(--prise-primary)] focus:ring-2 focus:ring-[var(--prise-primary)]/15 disabled:bg-[var(--prise-surface-soft)] disabled:text-[var(--prise-text-muted)] transition-colors ${className}`}
     />
   );
 }
@@ -411,7 +409,7 @@ export function Select({
   return (
     <select
       {...props}
-      className={`flex min-h-[44px] h-11 w-full rounded-[var(--radius-input,12px)] border border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface,#ffffff)] px-3.5 py-2 text-sm text-[var(--prise-text,#142b36)] outline-none focus:border-transparent focus:ring-2 focus:ring-[var(--prise-primary,#347f9b)] focus:ring-offset-1 disabled:bg-[var(--prise-surface-soft,#edf5f7)] transition-all ${className}`}
+      className={`flex min-h-[44px] h-11 md:min-h-[36px] md:h-9 w-full rounded-lg border border-[var(--prise-border)] bg-[var(--prise-surface)] px-3 py-1.5 text-sm text-[var(--prise-text)] outline-none focus:border-[var(--prise-primary)] focus:ring-2 focus:ring-[var(--prise-primary)]/15 disabled:bg-[var(--prise-surface-soft)] transition-colors ${className}`}
     />
   );
 }
@@ -425,7 +423,7 @@ export function TextArea({
     <textarea
       {...props}
       data-testid={testId}
-      className={`flex min-h-[88px] w-full rounded-[var(--radius-input,12px)] border border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface,#ffffff)] px-3.5 py-2.5 text-sm text-[var(--prise-text,#142b36)] placeholder:text-[var(--prise-text-muted,#82939c)] outline-none focus:border-transparent focus:ring-2 focus:ring-[var(--prise-primary,#347f9b)] focus:ring-offset-1 disabled:bg-[var(--prise-surface-soft,#edf5f7)] transition-all ${className}`}
+      className={`flex min-h-[84px] w-full rounded-lg border border-[var(--prise-border)] bg-[var(--prise-surface)] px-3 py-2 text-sm text-[var(--prise-text)] placeholder:text-[var(--prise-text-muted)] outline-none focus:border-[var(--prise-primary)] focus:ring-2 focus:ring-[var(--prise-primary)]/15 disabled:bg-[var(--prise-surface-soft)] transition-colors ${className}`}
     />
   );
 }
@@ -531,33 +529,33 @@ export function QuietLink({
   );
 }
 
-/* ---------------- Tables (Quiet header, generous spacing) ---------------- */
+/* ---------------- Tables (Quiet header, crisp flat borders) ---------------- */
 
 export function Table({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`overflow-x-auto rounded-[var(--radius-card,20px)] border border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface,#ffffff)] shadow-[var(--shadow-card,0_10px_30px_rgb(30_73_91_/_8%))] ${className}`}>
+    <div className={`overflow-x-auto rounded-xl border border-[var(--prise-border)] bg-[var(--prise-surface)] ${className}`}>
       <table className="w-full text-sm caption-bottom border-collapse">{children}</table>
     </div>
   );
 }
 
 export function TableHeader({ children }: { children?: ReactNode }) {
-  return <thead className="border-b border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface-soft,#edf5f7)]">{children}</thead>;
+  return <thead className="border-b border-[var(--prise-border)] bg-[var(--prise-surface-soft)]/70">{children}</thead>;
 }
 
 export function TableBody({ children }: { children?: ReactNode }) {
-  return <tbody className="divide-y divide-[var(--prise-border,#d5e3e8)]">{children}</tbody>;
+  return <tbody className="divide-y divide-[var(--prise-border)]">{children}</tbody>;
 }
 
 export function TableRow({ children, className = '' }: { children?: ReactNode; className?: string }) {
   return (
-    <tr className={`transition-colors hover:bg-[var(--prise-surface-soft,#edf5f7)]/50 ${className}`}>{children}</tr>
+    <tr className={`transition-colors hover:bg-[var(--prise-surface-soft)]/50 ${className}`}>{children}</tr>
   );
 }
 
 export function TableHead({ children, className = '' }: { children?: ReactNode; className?: string }) {
   return (
-    <th className={`h-11 px-5 text-left align-middle font-bold text-xs uppercase tracking-[.14em] text-[var(--prise-text-secondary,#607681)] ${className}`}>
+    <th className={`h-10 px-4 text-left align-middle font-medium text-xs text-[var(--prise-text-secondary)] ${className}`}>
       {children}
     </th>
   );
@@ -565,7 +563,7 @@ export function TableHead({ children, className = '' }: { children?: ReactNode; 
 
 export function TableCell({ children, className = '' }: { children?: ReactNode; className?: string }) {
   return (
-    <td className={`px-5 py-4 align-middle text-[var(--prise-text,#142b36)] ${className}`}>
+    <td className={`px-4 py-3 align-middle text-[var(--prise-text)] ${className}`}>
       {children}
     </td>
   );
@@ -585,23 +583,23 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end mb-6">
-      <div>
+    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center mb-6">
+      <div className="min-w-0">
         {eyebrow && (
-          <p className="text-xs font-bold uppercase tracking-[.18em] text-[var(--prise-primary,#347f9b)] mb-1">
+          <p className="text-xs font-medium text-[var(--prise-text-muted)] mb-0.5">
             {eyebrow}
           </p>
         )}
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--prise-text,#142b36)]">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--prise-text)]">
           {title}
         </h1>
         {description && (
-          <p className="mt-1 text-sm leading-relaxed text-[var(--prise-text-secondary,#607681)] max-w-2xl">
+          <p className="mt-0.5 text-sm text-[var(--prise-text-secondary)] max-w-2xl">
             {description}
           </p>
         )}
       </div>
-      {action && <div className="flex items-center gap-2.5 shrink-0">{action}</div>}
+      {action && <div className="flex items-center gap-2 shrink-0">{action}</div>}
     </div>
   );
 }
@@ -621,19 +619,19 @@ export function Section({
 }) {
   const hasHead = Boolean(title || description || action);
   return (
-    <section className={`rounded-[var(--radius-card,20px)] border border-[var(--prise-border,#d5e3e8)] bg-[var(--prise-surface,#ffffff)] shadow-[var(--shadow-card,0_10px_30px_rgb(30_73_91_/_8%))] ${className}`}>
+    <section className={`rounded-xl border border-[var(--prise-border)] bg-[var(--prise-surface)] ${className}`}>
       {hasHead && (
-        <div className="border-b border-[var(--prise-border,#d5e3e8)] px-6 py-4 flex items-center justify-between">
+        <div className="border-b border-[var(--prise-border)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
           <div>
-            {title && <h2 className="font-bold text-[var(--prise-text,#142b36)] text-base">{title}</h2>}
+            {title && <h2 className="font-semibold text-[var(--prise-text)] text-sm">{title}</h2>}
             {description && (
-              <p className="mt-0.5 text-xs text-[var(--prise-text-secondary,#607681)]">{description}</p>
+              <p className="mt-0.5 text-xs text-[var(--prise-text-secondary)]">{description}</p>
             )}
           </div>
-          {action && <div className="ml-4 shrink-0 flex items-center gap-2">{action}</div>}
+          {action && <div className="shrink-0 flex items-center gap-2">{action}</div>}
         </div>
       )}
-      <div className="p-6">{children}</div>
+      <div className="p-5">{children}</div>
     </section>
   );
 }

@@ -222,7 +222,7 @@ export async function processMissedCallSmsJobs(
     const firstName = contact.name.split(" ")[0] || contact.name;
     const body =
       `Hi ${firstName}, we just tried calling about your enquiry for ${business.projectName}. ` +
-      `Reply to this message or just call back when you're free — we'd love to help.`;
+      `Reply to this message if you'd like us to follow up. Reply STOP to opt out.`;
 
     try {
       const { messageSid } = await sendTwilioSms({ to: contact.phone, body, market });

@@ -96,86 +96,88 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* PRISE 3.0 VISUAL DESIGN SYSTEM */
+/* PREMIUM OBSIDIAN + ELECTRIC INDIGO DESIGN SYSTEM (LeadSprint) */
 :root {
-  /* Brand */
-  --prise-primary: #347f9b;
-  --prise-primary-dark: #1d5b73;
-  --prise-action: #e5393f;
+  /* Brand accent — electric indigo with deep royal hover */
+  --prise-primary: #4f46e5;
+  --prise-primary-dark: #4338ca;
+  --prise-primary-soft: #eef2ff;
+  --prise-action: #e11d48;
 
-  /* Surfaces */
-  --prise-page: #f3f8fa;
+  /* Surfaces — crisp alabaster canvas, pure white cards, refined slate hairlines */
+  --prise-page: #f8fafc;
   --prise-surface: #ffffff;
-  --prise-surface-soft: #edf5f7;
-  --prise-border: #d5e3e8;
+  --prise-surface-soft: #f1f5f9;
+  --prise-border: #e2e8f0;
 
-  /* Text */
-  --prise-text: #142b36;
-  --prise-text-secondary: #607681;
-  --prise-text-muted: #82939c;
+  /* Ink — deep obsidian slate for sharp, high-trust contrast */
+  --prise-text: #0f172a;
+  --prise-text-secondary: #475569;
+  --prise-text-muted: #64748b;
 
-  /* Status */
-  --prise-success: #23875b;
-  --prise-warning: #b36b00;
-  --prise-danger: #d6383e;
-  --prise-info: #287a9b;
+  /* Signals */
+  --prise-success: #059669;
+  --prise-warning: #d97706;
+  --prise-danger: #e11d48;
+  --prise-info: #4f46e5;
 
   /* Shape */
-  --radius-card: 20px;
-  --radius-input: 12px;
-  --radius-button: 12px;
+  --radius-card: 12px;
+  --radius-input: 8px;
+  --radius-button: 8px;
 
-  /* Elevation */
-  --shadow-card: 0 10px 30px rgb(30 73 91 / 8%);
-  --shadow-floating: 0 18px 50px rgb(18 54 69 / 16%);
+  /* Elevation — ultra-subtle layered shadows */
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 4%);
+  --shadow-floating: 0 12px 32px rgb(15 23 42 / 10%);
+  --shadow-primary: 0 1px 2px rgb(15 23 42 / 8%), 0 4px 12px rgb(79 70 229 / 22%);
 
-  --button-outline: rgba(0, 0, 0, 0.06);
-  --badge-outline: rgba(0, 0, 0, 0.05);
+  --button-outline: rgba(15, 23, 42, 0.06);
+  --badge-outline: rgba(15, 23, 42, 0.05);
 
-  /* System tokens mapped to PrISE palette */
-  --background: 195 43% 97%; /* #f3f8fa */
-  --foreground: 200 46% 15%; /* #142b36 */
-  --border: 195 28% 87%; /* #d5e3e8 */
+  /* System tokens mapped to Obsidian + Indigo palette */
+  --background: 210 40% 98%; /* #f8fafc */
+  --foreground: 222 47% 11%; /* #0f172a */
+  --border: 214 32% 91%; /* #e2e8f0 */
   --card: 0 0% 100%; /* #ffffff */
-  --card-foreground: 200 46% 15%; /* #142b36 */
-  --card-border: 195 28% 87%; /* #d5e3e8 */
-  --sidebar: 0 0% 100%; /* #ffffff */
-  --sidebar-foreground: 200 46% 15%; /* #142b36 */
-  --sidebar-border: 195 28% 87%; /* #d5e3e8 */
-  --sidebar-primary: 196 50% 41%; /* #347f9b */
+  --card-foreground: 222 47% 11%; /* #0f172a */
+  --card-border: 214 32% 91%; /* #e2e8f0 */
+  --sidebar: 220 20% 99%; /* #fcfcfd */
+  --sidebar-foreground: 222 47% 11%; /* #0f172a */
+  --sidebar-border: 214 32% 91%; /* #e2e8f0 */
+  --sidebar-primary: 243 75% 59%; /* #4f46e5 */
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 192 30% 95%; /* #edf5f7 */
-  --sidebar-accent-foreground: 200 46% 15%;
-  --primary: 196 50% 41%; /* #347f9b */
+  --sidebar-accent: 226 100% 97%; /* #eef2ff */
+  --sidebar-accent-foreground: 243 75% 59%; /* #4f46e5 */
+  --primary: 243 75% 59%; /* #4f46e5 */
   --primary-foreground: 0 0% 100%;
-  --secondary: 192 30% 95%; /* #edf5f7 */
-  --secondary-foreground: 200 15% 44%; /* #607681 */
-  --muted: 192 30% 95%; /* #edf5f7 */
-  --muted-foreground: 200 11% 56%; /* #82939c */
-  --accent: 196 50% 41%; /* #347f9b */
+  --secondary: 210 40% 96%; /* #f1f5f9 */
+  --secondary-foreground: 215 19% 35%; /* #475569 */
+  --muted: 210 40% 96%; /* #f1f5f9 */
+  --muted-foreground: 215 16% 47%; /* #64748b */
+  --accent: 243 75% 59%; /* #4f46e5 */
   --accent-foreground: 0 0% 100%;
-  --destructive: 358 64% 54%; /* #d6383e */
+  --destructive: 347 77% 50%; /* #e11d48 */
   --destructive-foreground: 0 0% 100%;
-  --success: 154 59% 33%; /* #23875b */
+  --success: 161 94% 30%; /* #059669 */
   --success-foreground: 0 0% 100%;
-  --warning: 36 100% 35%; /* #b36b00 */
+  --warning: 32 95% 44%; /* #d97706 */
   --warning-foreground: 0 0% 100%;
-  --input: 195 28% 87%; /* #d5e3e8 */
-  --ring: 196 50% 41%; /* #347f9b */
-  --chart-1: 196 50% 41%;
-  --chart-2: 154 59% 33%;
-  --chart-3: 36 100% 35%;
-  --chart-4: 197 59% 38%;
-  --chart-5: 358 64% 54%;
+  --input: 214 32% 91%; /* #e2e8f0 */
+  --ring: 243 75% 59%; /* #4f46e5 */
+  --chart-1: 243 75% 59%; /* Indigo */
+  --chart-2: 160 84% 39%; /* Emerald */
+  --chart-3: 32 95% 44%; /* Amber */
+  --chart-4: 199 89% 48%; /* Sky */
+  --chart-5: 347 77% 50%; /* Rose */
 
   --app-font-display: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --app-font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-  --radius: 12px;
+  --radius: 8px;
 
-  --shadow-sm: 0 2px 4px 0 rgb(30 73 91 / 4%);
-  --shadow: 0 10px 30px rgb(30 73 91 / 8%);
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 4%);
+  --shadow: 0 4px 12px -2px rgb(15 23 42 / 6%);
 
   --tracking-normal: 0em;
   --spacing: 0.25rem;

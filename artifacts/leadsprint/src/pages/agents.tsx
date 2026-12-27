@@ -40,15 +40,15 @@ const ROLE_LABELS: Record<BusinessAgent["role_type"], string> = {
   after_hours_dispatch: "After-Hours Emergency Dispatch",
   reactivation: "Stale Lead Reactivation",
   appointment_reminder: "Appointment Reminder",
-  inbound_receptionist: "Inbound Receptionist",
+  inbound_receptionist: "Inbound Receptionist (Coming soon)",
 };
 
 const PROVIDER_LABELS: Record<BusinessAgent["provider"], string> = {
-  retell: "Retell AI",
-  vapi: "Vapi Voice",
-  elevenlabs: "ElevenLabs Agents",
-  bland: "Bland AI",
-  twilio: "Twilio Voice",
+  retell: "Retell AI (Live)",
+  vapi: "Vapi Voice (Coming soon)",
+  elevenlabs: "ElevenLabs Agents (Coming soon)",
+  bland: "Bland AI (Coming soon)",
+  twilio: "Twilio Voice (Coming soon)",
 };
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -375,13 +375,6 @@ export default function AgentsPage() {
                   placeholder="+15125550148"
                 />
               </Field>
-              <Field label="Voice profile ID">
-                <Input
-                  value={form.voice_id}
-                  onChange={(e) => setForm((f) => ({ ...f, voice_id: e.target.value }))}
-                  placeholder="11labs-Maya"
-                />
-              </Field>
               <Field label="Lead-source routing tags (comma-separated)">
                 <Input
                   value={form.routing_sources}
@@ -389,54 +382,78 @@ export default function AgentsPage() {
                   placeholder="google_lsa, meta_lead_ads, servicetitan"
                 />
               </Field>
-              <Field label="Cal.com Event Type ID (optional override)">
-                <Input
-                  value={form.cal_event_type_id}
-                  onChange={(e) => setForm((f) => ({ ...f, cal_event_type_id: e.target.value }))}
-                  placeholder="123456"
-                />
-              </Field>
-              <Field label="Max call attempts">
-                <Input
-                  type="number"
-                  min={1}
-                  max={5}
-                  value={form.max_attempts}
-                  onChange={(e) => setForm((f) => ({ ...f, max_attempts: Number(e.target.value) || 2 }))}
-                />
-              </Field>
             </div>
 
-            <Field label="Opening greeting & disclosure script">
-              <TextArea
-                rows={2}
-                value={form.greeting_script}
-                onChange={(e) => setForm((f) => ({ ...f, greeting_script: e.target.value }))}
-              />
-            </Field>
-            <Field label="System instructions & guardrails">
-              <TextArea
-                rows={3}
-                value={form.system_prompt}
-                onChange={(e) => setForm((f) => ({ ...f, system_prompt: e.target.value }))}
-              />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Qualification questions (one per line)">
-                <TextArea
-                  rows={4}
-                  value={form.qualification_questions}
-                  onChange={(e) => setForm((f) => ({ ...f, qualification_questions: e.target.value }))}
-                />
-              </Field>
-              <Field label="Human escalation trigger">
-                <TextArea
-                  rows={4}
-                  value={form.escalation_trigger}
-                  onChange={(e) => setForm((f) => ({ ...f, escalation_trigger: e.target.value }))}
-                />
-              </Field>
-            </div>
+            {(form.provider !== "retell" || form.role_type === "inbound_receptionist") && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                <strong>Preview configuration only:</strong> Live call execution currently supports outbound calling via{" "}
+                <strong>Retell AI</strong>. You can save this profile now, and it will not place or answer calls until this provider/role adapter is enabled.
+              </div>
+            )}
+
+            <details className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.25] p-3.5">
+              <summary className="cursor-pointer select-none text-xs font-semibold text-[hsl(var(--foreground))]">
+                Advanced configuration (prompts, scripts &amp; overrides)
+              </summary>
+              <div className="mt-4 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label="Voice profile ID">
+                    <Input
+                      value={form.voice_id}
+                      onChange={(e) => setForm((f) => ({ ...f, voice_id: e.target.value }))}
+                      placeholder="11labs-Maya"
+                    />
+                  </Field>
+                  <Field label="Cal.com Event Type ID (optional override)">
+                    <Input
+                      value={form.cal_event_type_id}
+                      onChange={(e) => setForm((f) => ({ ...f, cal_event_type_id: e.target.value }))}
+                      placeholder="123456"
+                    />
+                  </Field>
+                  <Field label="Max call attempts">
+                    <Input
+                      type="number"
+                      min={1}
+                      max={5}
+                      value={form.max_attempts}
+                      onChange={(e) => setForm((f) => ({ ...f, max_attempts: Number(e.target.value) || 2 }))}
+                    />
+                  </Field>
+                </div>
+
+                <Field label="Opening greeting & disclosure script">
+                  <TextArea
+                    rows={2}
+                    value={form.greeting_script}
+                    onChange={(e) => setForm((f) => ({ ...f, greeting_script: e.target.value }))}
+                  />
+                </Field>
+                <Field label="System instructions & guardrails">
+                  <TextArea
+                    rows={3}
+                    value={form.system_prompt}
+                    onChange={(e) => setForm((f) => ({ ...f, system_prompt: e.target.value }))}
+                  />
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Qualification questions (one per line)">
+                    <TextArea
+                      rows={4}
+                      value={form.qualification_questions}
+                      onChange={(e) => setForm((f) => ({ ...f, qualification_questions: e.target.value }))}
+                    />
+                  </Field>
+                  <Field label="Human escalation trigger">
+                    <TextArea
+                      rows={4}
+                      value={form.escalation_trigger}
+                      onChange={(e) => setForm((f) => ({ ...f, escalation_trigger: e.target.value }))}
+                    />
+                  </Field>
+                </div>
+              </div>
+            </details>
 
             <label className="flex items-center gap-2 text-xs font-semibold text-[hsl(var(--foreground))]">
               <input

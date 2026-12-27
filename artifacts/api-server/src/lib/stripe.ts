@@ -2,13 +2,58 @@ import crypto from "node:crypto";
 
 export type BillingPlanTier = "pilot" | "growth" | "scale";
 
-export const PLAN_INCLUDED_MINUTES: Record<BillingPlanTier, number> = {
-  pilot: 300,
-  growth: 1000,
-  scale: 3000,
+export interface PlanLimits {
+  includedMinutes: number;
+  maxBusinesses: number | null;
+  maxAgents: number | null;
+  overageRatePerMinute: number;
+}
+
+/**
+ * Single source of truth for plan allocations, workspace/agent entitlements,
+ * and overage rates — kept in sync with the landing page pricing table and
+ * the billing console. `null` means unlimited.
+ */
+export const PLAN_LIMITS: Record<BillingPlanTier, PlanLimits> = {
+  pilot: {
+    includedMinutes: 300,
+    maxBusinesses: 1,
+    maxAgents: 3,
+    overageRatePerMinute: 0.22,
+  },
+  growth: {
+    includedMinutes: 1000,
+    maxBusinesses: 5,
+    maxAgents: null,
+    overageRatePerMinute: 0.18,
+  },
+  scale: {
+    includedMinutes: 3000,
+    maxBusinesses: null,
+    maxAgents: null,
+    overageRatePerMinute: 0.15,
+  },
 };
 
-export const OVERAGE_RATE_PER_MINUTE = 0.14;
+export const PLAN_INCLUDED_MINUTES: Record<BillingPlanTier, number> = {
+  pilot: PLAN_LIMITS.pilot.includedMinutes,
+  growth: PLAN_LIMITS.growth.includedMinutes,
+  scale: PLAN_LIMITS.scale.includedMinutes,
+};
+
+export const OVERAGE_RATE_PER_MINUTE = PLAN_LIMITS.pilot.overageRatePerMinute;
+
+export function overageRateForTier(tier: BillingPlanTier): number {
+  return PLAN_LIMITS[tier].overageRatePerMinute;
+}
+
+/** True when commercial plan entitlements (business/agent counts) should be enforced. */
+export function planLimitsEnforced(env: NodeJS.ProcessEnv = process.env): boolean {
+  const flag = env["ENFORCE_PLAN_LIMITS"]?.trim().toLowerCase();
+  if (flag === "true" || flag === "1") return true;
+  if (flag === "false" || flag === "0") return false;
+  return env["NODE_ENV"] === "production" || hasStripeConfig(env);
+}
 
 export function normalizePlanTier(raw: string | null | undefined): BillingPlanTier {
   if (raw === "growth" || raw === "scale") return raw;

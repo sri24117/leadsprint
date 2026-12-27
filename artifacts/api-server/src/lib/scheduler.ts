@@ -200,12 +200,13 @@ export async function processQueuedJobs(
   const now = new Date();
   const staleBefore = new Date(now.getTime() - JOB_CLAIM_TTL_MS);
 
-  // Reap claims abandoned by a crashed process so the queue cannot wedge.
+  // Reap call-job claims abandoned by a crashed process so the queue cannot wedge.
   const reaped = await handle
     .update(workflowJobsTable)
     .set({ status: "queued", lockedAt: null })
     .where(
       and(
+        eq(workflowJobsTable.type, "initiate_call"),
         eq(workflowJobsTable.status, "dispatching"),
         lte(workflowJobsTable.lockedAt, staleBefore),
       ),
@@ -215,6 +216,31 @@ export async function processQueuedJobs(
     logger.warn(
       { jobs: reaped.map((row) => row.id) },
       "Requeued call jobs whose worker disappeared mid-dispatch",
+    );
+  }
+
+  // Missed-call SMS jobs are NEVER retried after an uncertain mid-send crash:
+  // Twilio may have already accepted the text, and a duplicate SMS is worse
+  // than none. Fail stale SMS claims loudly instead of requeuing them.
+  const staleSms = await handle
+    .update(workflowJobsTable)
+    .set({
+      status: "failed",
+      lockedAt: null,
+      lastError: "Worker exited mid-send; not retried to avoid duplicate SMS.",
+    })
+    .where(
+      and(
+        eq(workflowJobsTable.type, "missed_call_sms"),
+        eq(workflowJobsTable.status, "dispatching"),
+        lte(workflowJobsTable.lockedAt, staleBefore),
+      ),
+    )
+    .returning({ id: workflowJobsTable.id });
+  if (staleSms.length) {
+    logger.warn(
+      { jobs: staleSms.map((row) => row.id) },
+      "Marked stale missed-call SMS jobs failed without retrying",
     );
   }
 

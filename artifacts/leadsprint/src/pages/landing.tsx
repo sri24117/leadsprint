@@ -151,34 +151,34 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
   const secondaryLabel = demoMode ? "View Billing & Caps" : "Sign In";
 
   return (
-    <div className="min-h-[100dvh] bg-[#f3f8fa] text-[#142b36]">
+    <div className="min-h-[100dvh] bg-[#f8fafc] text-[#0f172a]">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-[#d5e3e8] bg-[#f3f8fa]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#e2e8f0]/80 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
           <Link href={demoMode ? "/workspace" : "/"} className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1d5b73] text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#6366f1] via-[#4f46e5] to-[#0f172a] text-white shadow-[0_2px_8px_rgba(79,70,229,0.35)]">
               <div className="flex h-3.5 items-end gap-0.5">
                 <span className="h-1.5 w-0.5 rounded-full bg-white" />
                 <span className="h-3.5 w-0.5 rounded-full bg-white" />
                 <span className="h-2.5 w-0.5 rounded-full bg-white" />
               </div>
             </div>
-            <span className="font-display text-base font-bold tracking-tight text-[#142b36]">
+            <span className="font-display text-base font-bold tracking-tight text-[#0f172a]">
               LeadSprint
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-[#4a6370] md:flex">
-            <a href="#workflow" className="transition-colors hover:text-[#142b36]">
+          <nav className="hidden items-center gap-7 text-sm font-medium text-[#475569] md:flex">
+            <a href="#workflow" className="transition-colors hover:text-[#0f172a]">
               How It Works
             </a>
-            <a href="#industries" className="transition-colors hover:text-[#142b36]">
+            <a href="#industries" className="transition-colors hover:text-[#0f172a]">
               Industries
             </a>
-            <a href="#compliance" className="transition-colors hover:text-[#142b36]">
+            <a href="#compliance" className="transition-colors hover:text-[#0f172a]">
               Compliance
             </a>
-            <a href="#pricing" className="transition-colors hover:text-[#142b36]">
+            <a href="#pricing" className="transition-colors hover:text-[#0f172a]">
               Pricing
             </a>
           </nav>
@@ -186,14 +186,14 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
           <div className="flex items-center gap-3">
             <Link
               href={secondaryHref}
-              className="hidden text-sm font-semibold text-[#1d5b73] hover:text-[#142b36] sm:inline-block"
+              className="hidden text-sm font-semibold text-[#475569] transition-colors hover:text-[#0f172a] sm:inline-block"
               data-testid="landing-secondary-cta"
             >
               {secondaryLabel}
             </Link>
             <Link
               href={primaryHref}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1d5b73] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#142b36]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#5b52f0] to-[#4f46e5] px-4 py-2 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(15,23,42,0.08),0_4px_12px_rgba(79,70,229,0.28)] transition-all hover:from-[#4f46e5] hover:to-[#4338ca]"
               data-testid="landing-primary-cta"
             >
               {primaryLabel}
@@ -203,17 +203,25 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="border-b border-[#d5e3e8] bg-gradient-to-b from-white to-[#f3f8fa]">
-        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-16 sm:px-8 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:py-24">
+      {/* Hero Section with subtle ambient indigo aura */}
+      <section className="relative overflow-hidden border-b border-[#e2e8f0] bg-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -top-24 h-[420px] bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(79,70,229,0.10),transparent_70%)]"
+        />
+        <div className="relative mx-auto grid max-w-6xl gap-12 px-5 py-16 sm:px-8 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:py-24">
           <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#347f9b]">
-              Policy-First AI Voice Response Platform
+            <p className="inline-flex items-center gap-2 rounded-full border border-indigo-200/80 bg-indigo-50/80 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-700">
+              <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-emerald-500" />
+              Policy-First AI Voice Response
             </p>
-            <h1 className="font-display mt-4 text-4xl font-extrabold leading-[1.06] tracking-[-0.03em] text-[#142b36] sm:text-5xl lg:text-[54px]">
-              Answer every inbound lead in under 60 seconds.
+            <h1 className="font-display mt-5 text-4xl font-extrabold leading-[1.05] tracking-[-0.035em] text-[#0f172a] sm:text-5xl lg:text-[56px]">
+              Answer every inbound lead in{" "}
+              <span className="bg-gradient-to-r from-[#4f46e5] via-[#6366f1] to-[#0ea5e9] bg-clip-text text-transparent">
+                under 60 seconds.
+              </span>
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-[#4a6370] sm:text-lg">
+            <p className="mt-5 max-w-xl text-base leading-7 text-[#475569] sm:text-lg">
               LeadSprint turns form fills, Meta Lead Ads, Google LSA, and CRM enquiries into
               compliant AI voice calls, verified calendar bookings, and warm human transfers —
               across every client business you run.
@@ -222,7 +230,7 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Link
                 href={primaryHref}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#1d5b73] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#142b36]"
+                className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#5b52f0] to-[#4f46e5] px-6 py-3 text-sm font-semibold text-white shadow-[0_2px_4px_rgba(15,23,42,0.1),0_8px_20px_rgba(79,70,229,0.3)] transition-all hover:from-[#4f46e5] hover:to-[#4338ca]"
                 data-testid="hero-primary-cta"
               >
                 {primaryLabel}
@@ -230,35 +238,44 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
               </Link>
               <a
                 href="#pricing"
-                className="inline-flex items-center gap-1.5 px-2 py-3 text-sm font-semibold text-[#1d5b73] underline-offset-4 hover:underline"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-white px-5 py-3 text-sm font-semibold text-[#0f172a] transition-colors hover:bg-[#f8fafc]"
               >
                 See commercial pricing
               </a>
             </div>
 
-            <dl className="mt-12 grid grid-cols-3 gap-6 border-t border-[#d5e3e8] pt-7">
+            <dl className="mt-12 grid grid-cols-3 gap-6 border-t border-[#e2e8f0] pt-7">
               <div>
-                <dt className="text-xs font-medium text-[#607681]">Response window</dt>
-                <dd className="font-mono mt-1 text-2xl font-bold text-[#142b36]">&lt; 60s</dd>
+                <dt className="text-xs font-medium text-[#64748b]">Response window</dt>
+                <dd className="font-mono mt-1 text-2xl font-bold text-[#0f172a]">&lt; 60s</dd>
               </div>
               <div>
-                <dt className="text-xs font-medium text-[#607681]">Pre-built stack</dt>
-                <dd className="font-mono mt-1 text-2xl font-bold text-[#142b36]">21 apps</dd>
+                <dt className="text-xs font-medium text-[#64748b]">Pre-built stack</dt>
+                <dd className="font-mono mt-1 text-2xl font-bold text-[#0f172a]">21 apps</dd>
               </div>
               <div>
-                <dt className="text-xs font-medium text-[#607681]">Compliance proof</dt>
-                <dd className="font-mono mt-1 text-2xl font-bold text-[#142b36]">TCPA</dd>
+                <dt className="text-xs font-medium text-[#64748b]">Compliance proof</dt>
+                <dd className="font-mono mt-1 text-2xl font-bold text-[#0f172a]">TCPA</dd>
               </div>
             </dl>
           </div>
 
-          {/* Interactive Live Pipeline Proof */}
-          <div className="rounded-2xl border border-[#c8dbe2] bg-[#142b36] p-6 text-white shadow-xl sm:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
-              <span className="font-mono text-xs uppercase tracking-[0.18em] text-[#8ec5d9]">
+          {/* Interactive Live Pipeline Proof — Midnight Obsidian */}
+          <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-[#0b1120] p-6 text-white shadow-[0_24px_60px_-12px_rgba(15,23,42,0.45)] sm:p-7">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-20 -top-20 h-60 w-60 rounded-full bg-indigo-500/20 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-24 -left-16 h-52 w-52 rounded-full bg-emerald-500/10 blur-3xl"
+            />
+            <div className="relative flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+              <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-indigo-300">
+                <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-emerald-400" />
                 Live Speed-to-Lead Trace
               </span>
-              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Industry trace switcher">
+              <div className="flex flex-wrap gap-1" role="tablist" aria-label="Industry trace switcher">
                 {VERTICAL_PREVIEWS.map((item) => {
                   const active = item.key === activePreview.key;
                   return (
@@ -268,10 +285,10 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setSelectedVertical(item.key)}
-                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                         active
-                          ? "bg-[#347f9b] text-white"
-                          : "text-[#a4c1cc] hover:bg-white/10 hover:text-white"
+                          ? "bg-indigo-500 text-white shadow-sm"
+                          : "text-slate-400 hover:bg-white/10 hover:text-white"
                       }`}
                     >
                       {item.label}
@@ -281,30 +298,30 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
               </div>
             </div>
 
-            <ol className="mt-5 space-y-4">
-              <li className="border-l-2 border-[#347f9b] pl-4">
-                <p className="font-mono text-xs text-[#8ec5d9]">00:00 · INBOUND WEBHOOK</p>
+            <ol className="relative mt-5 space-y-4">
+              <li className="border-l-2 border-indigo-400 pl-4">
+                <p className="font-mono text-[11px] text-indigo-300">00:00 · INBOUND WEBHOOK</p>
                 <p className="mt-0.5 text-sm font-semibold text-white">{activePreview.leadName}</p>
-                <p className="mt-0.5 text-xs text-[#bdd3dc]">
+                <p className="mt-0.5 text-xs text-slate-300">
                   {activePreview.sourceLabel} — {activePreview.enquiry}
                 </p>
               </li>
-              <li className="border-l-2 border-[#23875b] pl-4">
-                <p className="font-mono text-xs text-[#6ed4a5]">00:04 · SERVER POLICY GATE</p>
-                <p className="mt-0.5 text-xs leading-5 text-[#d7e8ef]">{activePreview.policyCheck}</p>
+              <li className="border-l-2 border-emerald-400 pl-4">
+                <p className="font-mono text-[11px] text-emerald-300">00:04 · SERVER POLICY GATE</p>
+                <p className="mt-0.5 text-xs leading-5 text-slate-200">{activePreview.policyCheck}</p>
               </li>
-              <li className="border-l-2 border-[#347f9b] pl-4">
-                <p className="font-mono text-xs text-[#8ec5d9]">00:18 · AI VOICE AGENT</p>
-                <p className="mt-0.5 text-xs leading-5 text-[#d7e8ef]">{activePreview.aiAction}</p>
+              <li className="border-l-2 border-sky-400 pl-4">
+                <p className="font-mono text-[11px] text-sky-300">00:18 · AI VOICE AGENT</p>
+                <p className="mt-0.5 text-xs leading-5 text-slate-200">{activePreview.aiAction}</p>
               </li>
-              <li className="border-l-2 border-white/40 pl-4">
-                <p className="font-mono text-xs text-white/80">00:52 · VERIFIED OUTCOME</p>
+              <li className="border-l-2 border-white/30 pl-4">
+                <p className="font-mono text-[11px] text-slate-300">00:52 · VERIFIED OUTCOME</p>
                 <p className="mt-0.5 text-sm font-semibold text-white">{activePreview.handoff}</p>
               </li>
             </ol>
 
-            <div className="mt-6 border-t border-white/10 pt-4 text-xs text-[#9cbac6]">
-              <span className="font-semibold text-white">Native stack:</span>{" "}
+            <div className="relative mt-6 border-t border-white/10 pt-4 text-xs text-slate-400">
+              <span className="font-semibold text-slate-200">Native stack:</span>{" "}
               {activePreview.connectors}
             </div>
           </div>
@@ -314,26 +331,26 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
       {/* Architecture / Workflow Section */}
       <section id="workflow" className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
         <div className="max-w-2xl">
-          <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#347f9b]">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600">
             Built for Operators & Multi-Client Agencies
           </p>
-          <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#142b36]">
+          <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#0f172a]">
             One multi-business platform from lead intake to booked revenue
           </h2>
-          <p className="mt-3 text-sm leading-6 text-[#4a6370]">
+          <p className="mt-3 text-sm leading-6 text-[#475569]">
             Every layer enforces hard isolation between client businesses so agencies can onboard
             Customer #2 through Customer #50 without sharing caller IDs, calendars, secrets, or spend.
           </p>
         </div>
 
-        <div className="mt-12 grid gap-x-10 gap-y-10 border-t border-[#d5e3e8] pt-10 md:grid-cols-2">
+        <div className="mt-12 grid gap-x-10 gap-y-10 border-t border-[#e2e8f0] pt-10 md:grid-cols-2">
           <div className="flex items-start gap-4">
-            <Building2 size={20} className="mt-1 shrink-0 text-[#1d5b73]" />
+            <Building2 size={20} className="mt-1 shrink-0 text-indigo-600" />
             <div>
-              <h3 className="font-display text-base font-bold text-[#142b36]">
+              <h3 className="font-display text-base font-bold text-[#0f172a]">
                 Multi-Business Portfolio & 7 Blueprints
               </h3>
-              <p className="mt-1.5 text-sm leading-6 text-[#4a6370]">
+              <p className="mt-1.5 text-sm leading-6 text-[#475569]">
                 Switch workspaces from the sidebar or provision a new client in seconds with
                 pre-tuned scripts, qualification questions, quiet hours, and recommended CRM connectors.
               </p>
@@ -341,12 +358,12 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
           </div>
 
           <div className="flex items-start gap-4">
-            <Bot size={20} className="mt-1 shrink-0 text-[#1d5b73]" />
+            <Bot size={20} className="mt-1 shrink-0 text-indigo-600" />
             <div>
-              <h3 className="font-display text-base font-bold text-[#142b36]">
+              <h3 className="font-display text-base font-bold text-[#0f172a]">
                 AI Agents Studio with Source Routing
               </h3>
-              <p className="mt-1.5 text-sm leading-6 text-[#4a6370]">
+              <p className="mt-1.5 text-sm leading-6 text-[#475569]">
                 Run multiple role-specific agents per business — Speed-to-Lead, After-Hours Emergency
                 Dispatch, and Missed-Lead Reactivation — routed automatically by lead source.
               </p>
@@ -354,12 +371,12 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
           </div>
 
           <div className="flex items-start gap-4">
-            <Webhook size={20} className="mt-1 shrink-0 text-[#1d5b73]" />
+            <Webhook size={20} className="mt-1 shrink-0 text-indigo-600" />
             <div>
-              <h3 className="font-display text-base font-bold text-[#142b36]">
+              <h3 className="font-display text-base font-bold text-[#0f172a]">
                 21 Bidirectional Voice, Calendar & CRM Connectors
               </h3>
-              <p className="mt-1.5 text-sm leading-6 text-[#4a6370]">
+              <p className="mt-1.5 text-sm leading-6 text-[#475569]">
                 Ingest Meta Lead Ads, Google LSA, Follow Up Boss, HubSpot, ServiceTitan, and Housecall Pro,
                 and push signed webhooks back to your CRM or Slack on every call and booking.
               </p>
@@ -367,12 +384,12 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
           </div>
 
           <div className="flex items-start gap-4">
-            <CalendarCheck2 size={20} className="mt-1 shrink-0 text-[#1d5b73]" />
+            <CalendarCheck2 size={20} className="mt-1 shrink-0 text-indigo-600" />
             <div>
-              <h3 className="font-display text-base font-bold text-[#142b36]">
+              <h3 className="font-display text-base font-bold text-[#0f172a]">
                 Verified Calendar Booking & Call Transcripts
               </h3>
-              <p className="mt-1.5 text-sm leading-6 text-[#4a6370]">
+              <p className="mt-1.5 text-sm leading-6 text-[#475569]">
                 Agents check real calendar availability mid-call, never invent fake slots, and attach
                 full transcripts and audio recording playback to every call record.
               </p>
@@ -382,34 +399,34 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
       </section>
 
       {/* Supported Industries Ledger */}
-      <section id="industries" className="border-y border-[#d5e3e8] bg-white">
+      <section id="industries" className="border-y border-[#e2e8f0] bg-white">
         <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#347f9b]">
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600">
                 Ready-to-Sell Verticals
               </p>
-              <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#142b36]">
+              <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#0f172a]">
                 Seven high-velocity SMB verticals out of the box
               </h2>
             </div>
             <Link
               href={demoMode ? "/workspace/businesses" : "/sign-up"}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1d5b73] hover:text-[#142b36]"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 hover:text-indigo-700"
             >
               Launch from a blueprint <ArrowRight size={14} />
             </Link>
           </div>
 
-          <div className="mt-10 divide-y divide-[#e3edf1] border-y border-[#e3edf1]">
+          <div className="mt-10 divide-y divide-[#e2e8f0] border-y border-[#e2e8f0]">
             {VERTICAL_CATALOG.map((row) => (
               <div
                 key={row.name}
                 className="grid gap-2 py-4 sm:grid-cols-[1.1fr_1.5fr_1fr] sm:items-center"
               >
-                <p className="font-display text-sm font-bold text-[#142b36]">{row.name}</p>
-                <p className="text-xs text-[#4a6370]">{row.stack}</p>
-                <p className="font-mono text-xs font-medium text-[#1d5b73] sm:text-right">
+                <p className="font-display text-sm font-bold text-[#0f172a]">{row.name}</p>
+                <p className="text-xs text-[#475569]">{row.stack}</p>
+                <p className="font-mono text-xs font-medium text-indigo-600 sm:text-right">
                   {row.metric}
                 </p>
               </div>
@@ -422,13 +439,13 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
       <section id="compliance" className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
         <div className="grid gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:items-start">
           <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#23875b]">
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-emerald-600">
               Compliance & Cost Protection
             </p>
-            <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#142b36]">
+            <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#0f172a]">
               Hard server-side gates before a single call is dialed
             </h2>
-            <p className="mt-4 text-sm leading-6 text-[#4a6370]">
+            <p className="mt-4 text-sm leading-6 text-[#475569]">
               Generic AI dialers fail enterprise and SMB legal review because rules live in fragile
               prompt text. LeadSprint enforces every safeguard in server code before the voice provider
               is ever called.
@@ -462,12 +479,12 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
               return (
                 <div
                   key={item.title}
-                  className="flex items-start gap-4 rounded-xl border border-[#d5e3e8] bg-white p-5"
+                  className="flex items-start gap-4 rounded-xl border border-[#e2e8f0] bg-white p-5 transition-colors hover:border-slate-300"
                 >
-                  <Icon size={18} className="mt-0.5 shrink-0 text-[#23875b]" />
+                  <Icon size={18} className="mt-0.5 shrink-0 text-emerald-600" />
                   <div>
-                    <h3 className="text-sm font-bold text-[#142b36]">{item.title}</h3>
-                    <p className="mt-1 text-xs leading-5 text-[#4a6370]">{item.body}</p>
+                    <h3 className="text-sm font-bold text-[#0f172a]">{item.title}</h3>
+                    <p className="mt-1 text-xs leading-5 text-[#475569]">{item.body}</p>
                   </div>
                 </div>
               );
@@ -477,16 +494,16 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
       </section>
 
       {/* Commercial Pricing Section */}
-      <section id="pricing" className="border-t border-[#d5e3e8] bg-white">
+      <section id="pricing" className="border-t border-[#e2e8f0] bg-[#f8fafc]">
         <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
           <div className="max-w-2xl">
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-[#347f9b]">
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600">
               Transparent Pricing
             </p>
-            <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#142b36]">
+            <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-[#0f172a]">
               Start with a 30-day pilot, scale across every location
             </h2>
-            <p className="mt-3 text-sm leading-6 text-[#4a6370]">
+            <p className="mt-3 text-sm leading-6 text-[#475569]">
               Every tier includes hard minute caps so you never face surprise telephony bills.
               Upgrade or manage subscriptions directly through Stripe Checkout.
             </p>
@@ -497,20 +514,23 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
               <div
                 key={plan.tier}
                 data-testid={`landing-plan-${plan.tier}`}
-                className={`flex flex-col justify-between rounded-2xl border p-7 ${
+                className={`flex flex-col justify-between rounded-2xl border bg-white p-7 text-[#0f172a] transition-shadow ${
                   plan.featured
-                    ? "border-[#1d5b73] bg-[#142b36] text-white shadow-lg"
-                    : "border-[#d5e3e8] bg-[#f8fbfc] text-[#142b36]"
+                    ? "border-indigo-500 ring-1 ring-indigo-500 shadow-[0_12px_36px_-12px_rgba(79,70,229,0.25)]"
+                    : "border-[#e2e8f0] shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
                 }`}
               >
                 <div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="font-display text-lg font-bold">{plan.name}</h3>
-                    <span
-                      className={`font-mono text-xs ${
-                        plan.featured ? "text-[#8ec5d9]" : "text-[#347f9b]"
-                      }`}
-                    >
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-display text-lg font-bold">{plan.name}</h3>
+                      {plan.featured && (
+                        <span className="rounded-full bg-gradient-to-r from-[#4f46e5] to-[#6366f1] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                          Most popular
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono text-xs font-medium text-indigo-600">
                       {plan.minutes}
                     </span>
                   </div>
@@ -518,37 +538,23 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
                     <span className="font-display text-4xl font-extrabold tracking-tight">
                       {plan.price}
                     </span>
-                    <span
-                      className={`text-sm ${
-                        plan.featured ? "text-[#a4c1cc]" : "text-[#607681]"
-                      }`}
-                    >
+                    <span className="text-sm text-[#64748b]">
                       {plan.cadence}
                     </span>
                   </div>
-                  <p
-                    className={`mt-1 font-mono text-xs ${
-                      plan.featured ? "text-[#9cbac6]" : "text-[#607681]"
-                    }`}
-                  >
+                  <p className="mt-1 font-mono text-xs text-[#64748b]">
                     {plan.overage}
                   </p>
-                  <p
-                    className={`mt-4 text-xs leading-5 ${
-                      plan.featured ? "text-[#d7e8ef]" : "text-[#4a6370]"
-                    }`}
-                  >
+                  <p className="mt-4 text-xs leading-5 text-[#475569]">
                     {plan.audience}
                   </p>
 
-                  <ul className="mt-6 space-y-2.5 border-t border-current/10 pt-5 text-xs">
+                  <ul className="mt-6 space-y-2.5 border-t border-[#e2e8f0] pt-5 text-xs text-[#334155]">
                     {plan.features.map((feat) => (
                       <li key={feat} className="flex items-start gap-2.5 leading-5">
                         <Check
                           size={14}
-                          className={`mt-0.5 shrink-0 ${
-                            plan.featured ? "text-[#6ed4a5]" : "text-[#23875b]"
-                          }`}
+                          className="mt-0.5 shrink-0 text-emerald-600"
                         />
                         <span>{feat}</span>
                       </li>
@@ -558,10 +564,10 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
 
                 <Link
                   href={demoMode ? "/workspace/billing" : "/sign-up"}
-                  className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-bold transition-colors ${
+                  className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-all ${
                     plan.featured
-                      ? "bg-[#347f9b] text-white hover:bg-[#3f94b4]"
-                      : "bg-[#1d5b73] text-white hover:bg-[#142b36]"
+                      ? "bg-gradient-to-b from-[#5b52f0] to-[#4f46e5] text-white shadow-[0_2px_8px_rgba(79,70,229,0.28)] hover:from-[#4f46e5] hover:to-[#4338ca]"
+                      : "border border-[#e2e8f0] bg-white text-[#0f172a] hover:bg-[#f1f5f9]"
                   }`}
                 >
                   {demoMode ? `Configure ${plan.name} in Billing` : `Start ${plan.name} Plan`}
@@ -574,26 +580,33 @@ export default function LandingPage({ demoMode = false }: LandingPageProps) {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[#d5e3e8] bg-[#f3f8fa]">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-5 py-10 text-xs text-[#607681] sm:flex-row sm:items-center sm:px-8">
+      <footer className="border-t border-[#e2e8f0] bg-white">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-5 py-10 text-xs text-[#64748b] sm:flex-row sm:items-center sm:px-8">
           <div>
-            <p className="font-display text-sm font-bold text-[#142b36]">LeadSprint</p>
+            <p className="font-display text-sm font-bold text-[#0f172a]">LeadSprint</p>
             <p className="mt-1">
               Multi-business AI voice speed-to-lead, compliance audit, and verified calendar booking.
+              Live outbound calling runs on Retell AI &amp; Cal.com today; additional voice providers and inbound answering are coming soon.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-5 font-medium">
-            <Link href={demoMode ? "/workspace" : "/sign-in"} className="hover:text-[#142b36]">
+            <Link href={demoMode ? "/workspace" : "/sign-in"} className="hover:text-[#0f172a]">
               Operator Console
             </Link>
-            <Link href={demoMode ? "/workspace/businesses" : "/sign-up"} className="hover:text-[#142b36]">
+            <Link href={demoMode ? "/workspace/businesses" : "/sign-up"} className="hover:text-[#0f172a]">
               Multi-Business
             </Link>
-            <Link href={demoMode ? "/workspace/integrations" : "/sign-up"} className="hover:text-[#142b36]">
+            <Link href={demoMode ? "/workspace/integrations" : "/sign-up"} className="hover:text-[#0f172a]">
               Integrations
             </Link>
-            <Link href={demoMode ? "/workspace/billing" : "/sign-up"} className="hover:text-[#142b36]">
+            <Link href={demoMode ? "/workspace/billing" : "/sign-up"} className="hover:text-[#0f172a]">
               Billing
+            </Link>
+            <Link href="/privacy" className="hover:text-[#0f172a]">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-[#0f172a]">
+              Terms
             </Link>
           </div>
         </div>

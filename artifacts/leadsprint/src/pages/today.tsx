@@ -127,79 +127,84 @@ export default function TodayPage() {
   const openMessages = unresolvedMessages.data ?? [];
 
   return (
-    <div className="animate-rise-in space-y-7">
+    <div className="animate-rise-in space-y-6">
       <PageHeader
-        eyebrow="Console"
-        title="Good morning. Here’s where the desk stands."
+        title="Dashboard"
         description={today.data.date_label}
         action={
           <Link
             href="/workspace/leads"
             data-testid="link-review-leads"
-            className="inline-flex items-center gap-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-3.5 py-2.5 text-sm font-bold hover:bg-[hsl(var(--muted))]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#5b52f0] to-[#4f46e5] px-3.5 text-sm font-medium text-white shadow-[0_1px_2px_rgba(15,23,42,0.08),0_3px_10px_rgba(79,70,229,0.22)] transition-all hover:from-[#4f46e5] hover:to-[#4338ca]"
           >
-            Review new leads <ChevronRight size={15} />
+            Review leads <ChevronRight size={14} />
           </Link>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <MetricCard
-          label="New leads"
-          value={metrics.new_leads}
-          detail="awaiting a first touch"
-          icon={UsersRound}
-          tone="warm"
+      {/* Setup banner leads above KPIs so new users immediately see what blocks live calling */}
+      <SetupChecklist />
+
+      {/* Single flat 4-column KPI strip instead of 6 heavy floating cards */}
+      <div className="grid grid-cols-2 divide-y divide-[hsl(var(--border))] overflow-hidden rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <Link
           href="/workspace/leads"
-        />
-        <MetricCard
-          label="Calls in progress"
-          value={metrics.calls_in_progress}
-          detail="live right now"
-          icon={PhoneCall}
-          tone="good"
+          className="p-4 transition-colors hover:bg-[hsl(var(--muted))]/50"
+          data-testid="link-metric-new-leads"
+        >
+          <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">New leads</p>
+          <p className="mt-1.5 text-2xl font-bold tracking-tight text-[hsl(var(--foreground))] tabular-nums">
+            {metrics.new_leads}
+          </p>
+          <p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">
+            {metrics.hot_leads > 0 ? `${metrics.hot_leads} hot` : 'awaiting touch'}
+          </p>
+        </Link>
+        <Link
           href="/workspace/calls"
-        />
-        <MetricCard
-          label="Hot leads"
-          value={metrics.hot_leads}
-          detail="high intent signals"
-          icon={Flame}
-          tone="warm"
-          href="/workspace/leads"
-        />
-        <MetricCard
-          label="Appointments today"
-          value={metrics.appointments_today}
-          detail="verified meetings"
-          icon={CalendarDays}
-          tone="good"
+          className="p-4 transition-colors hover:bg-[hsl(var(--muted))]/50"
+          data-testid="link-metric-calls-in-progress"
+        >
+          <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">Active calls</p>
+          <p className="mt-1.5 text-2xl font-bold tracking-tight text-[hsl(var(--foreground))] tabular-nums">
+            {metrics.calls_in_progress}
+          </p>
+          <p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">
+            {metrics.failed_calls > 0 ? `${metrics.failed_calls} failed` : 'live right now'}
+          </p>
+        </Link>
+        <Link
           href="/workspace/appointments"
-        />
-        <MetricCard
-          label="Failed calls"
-          value={metrics.failed_calls}
-          detail="need an operator look"
-          icon={AlertTriangle}
-          tone={metrics.failed_calls ? 'alert' : 'default'}
-          href="/workspace/calls"
-        />
-        <div
+          className="p-4 transition-colors hover:bg-[hsl(var(--muted))]/50"
+          data-testid="link-metric-appointments-today"
+        >
+          <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">Appointments</p>
+          <p className="mt-1.5 text-2xl font-bold tracking-tight text-[hsl(var(--foreground))] tabular-nums">
+            {metrics.appointments_today}
+          </p>
+          <p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">today</p>
+        </Link>
+        <button
+          type="button"
           onClick={() => document.getElementById('unresolved-messages')?.scrollIntoView({ behavior: 'smooth' })}
-          className="cursor-pointer"
+          className="p-4 text-left transition-colors hover:bg-[hsl(var(--muted))]/50 cursor-pointer"
           data-testid="card-unresolved-messages"
         >
-          <MetricCard
-            label="Unresolved messages"
-            value={metrics.unresolved_messages}
-            detail={metrics.unresolved_messages ? 'click to review & resolve' : 'all caught up'}
-            icon={MessageSquare}
-            tone={metrics.unresolved_messages ? 'warm' : 'default'}
-          />
-        </div>
+          <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">Needs attention</p>
+          <p
+            className={`mt-1.5 text-2xl font-bold tracking-tight tabular-nums ${
+              metrics.unresolved_messages + metrics.failed_calls > 0
+                ? 'text-amber-700'
+                : 'text-[hsl(var(--foreground))]'
+            }`}
+          >
+            {metrics.unresolved_messages + metrics.failed_calls}
+          </p>
+          <p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">
+            {metrics.unresolved_messages} msg · {metrics.failed_calls} failed
+          </p>
+        </button>
       </div>
-
-      <SetupChecklist />
 
       {actionError && (
         <p

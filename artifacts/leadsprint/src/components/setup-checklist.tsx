@@ -13,28 +13,22 @@ export function SetupChecklist({ compact = false }: { compact?: boolean }) {
     if (compact) return null;
     return (
       <section
-        className="rounded-lg border border-[hsl(var(--success))/0.35] bg-[hsl(var(--success))/0.08] p-4"
+        className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-800"
         data-testid="panel-setup-ready"
       >
-        <div className="flex items-start gap-3">
-          <CheckCircle2 className="text-[hsl(var(--success))]" size={17} />
-          <div className="flex-1">
-            <h3 className="font-bold text-[hsl(var(--foreground))]">Setup complete — live calling is enabled</h3>
-            <p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">
-              Every required item is configured. The safety policy still gates each individual call.
-            </p>
-          </div>
-        </div>
+        <CheckCircle2 className="shrink-0 text-emerald-600" size={15} />
+        <span className="font-medium">Setup complete — live calling is enabled.</span>
+        <span className="hidden text-emerald-700/80 sm:inline">Safety policy still gates every call.</span>
       </section>
     );
   }
 
   return (
     <section
-      className={`rounded-lg border p-4 ${
+      className={`rounded-xl border px-4 py-3.5 ${
         ready_for_live_calls
           ? 'border-[hsl(var(--border))] bg-[hsl(var(--card))]'
-          : 'border-[hsl(var(--destructive))/0.35] bg-[hsl(var(--destructive))/0.05]'
+          : 'border-amber-200 bg-amber-50/50'
       }`}
       data-testid="panel-setup-checklist"
     >

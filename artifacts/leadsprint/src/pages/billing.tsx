@@ -93,7 +93,6 @@ export default function BillingPage() {
   const createPortal = useCreateBillingPortal();
 
   const [capDraft, setCapDraft] = useState<string | null>(null);
-  const [enforceDraft, setEnforceDraft] = useState<boolean | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [pendingTier, setPendingTier] = useState<BillingPlanTier | null>(null);
@@ -118,8 +117,10 @@ export default function BillingPage() {
   }
 
   const data = billing.data;
+  const planMaxMinutes =
+    PLAN_CARDS.find((p) => p.tier === data.plan_tier)?.minutes ?? data.monthly_minute_cap;
   const effectiveCap = capDraft ?? String(data.monthly_minute_cap);
-  const effectiveEnforce = enforceDraft ?? data.enforce_minute_cap;
+  const effectiveEnforce = data.enforce_minute_cap;
   const usagePct =
     data.monthly_minute_cap > 0
       ? Math.min(100, Math.round((data.voice_minutes_used / data.monthly_minute_cap) * 100))
@@ -135,8 +136,10 @@ export default function BillingPage() {
     setNotice(null);
     setErrorBanner(null);
     const parsedCap = Number(effectiveCap);
-    if (!Number.isFinite(parsedCap) || parsedCap < 10 || parsedCap > 50000) {
-      setErrorBanner("Monthly minute cap must be a number between 10 and 50,000.");
+    if (!Number.isFinite(parsedCap) || parsedCap < 10 || parsedCap > planMaxMinutes) {
+      setErrorBanner(
+        `Monthly minute cap must be between 10 and ${planMaxMinutes.toLocaleString()} minutes on the ${data.plan_tier} plan. Upgrade your plan to raise the cap.`,
+      );
       return;
     }
     updateLimits.mutate(
@@ -149,7 +152,6 @@ export default function BillingPage() {
       {
         onSuccess: (updated) => {
           setCapDraft(null);
-          setEnforceDraft(null);
           setNotice("Monthly minute cap settings saved.");
           queryClient.setQueryData(getGetBillingQueryKey(), updated);
           queryClient.invalidateQueries({ queryKey: getGetUsageQueryKey() });
@@ -332,12 +334,12 @@ export default function BillingPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-[hsl(var(--muted-foreground))]">
-                Monthly voice minute cap
+                Monthly voice minute cap (max {planMaxMinutes.toLocaleString()} on {data.plan_tier})
               </label>
               <Input
                 type="number"
                 min={10}
-                max={50000}
+                max={planMaxMinutes}
                 value={effectiveCap}
                 disabled={!data.can_manage_billing}
                 onChange={(e) => setCapDraft(e.target.value)}
@@ -349,10 +351,10 @@ export default function BillingPage() {
               <div className="w-full">
                 <Toggle
                   label="Enforce hard minute stop"
-                  detail="Automatically block outbound calls once monthly usage hits the cap."
+                  detail="Always on for self-managed plans so outbound calls stop once your monthly allocation is reached."
                   checked={effectiveEnforce}
-                  onChange={(value) => {
-                    if (data.can_manage_billing) setEnforceDraft(value);
+                  onChange={() => {
+                    // Hard stops cannot be disabled from the console; upgrade plans instead.
                   }}
                   testId="toggle-enforce-minute-cap"
                 />

@@ -302,6 +302,38 @@ router.post("/webhooks/intake", async (req, res): Promise<void> => {
     return;
   }
 
+  // Industry fields and consent wording. Validated BEFORE recording the
+  // provider event so a sender fixing a 400 payload can safely retry with
+  // the same x-event-id instead of having it swallowed as a duplicate.
+  const detailsResult = validateDetails(body.details);
+  if (!detailsResult.ok) {
+    res.status(400).json({ error: detailsResult.error });
+    return;
+  }
+  const details = detailsResult.details;
+  if (body.consent_text !== undefined && (typeof body.consent_text !== "string" || body.consent_text.length > 1000)) {
+    res.status(400).json({ error: "consent_text must be a string of at most 1000 characters." });
+    return;
+  }
+  const consentText = typeof body.consent_text === "string" ? body.consent_text.trim() : "";
+  const formId = typeof body.form_id === "string" ? body.form_id.trim().slice(0, 100) : "";
+
+  const [existing] = await db.select({ id: contactsTable.id, phone: contactsTable.phone }).from(contactsTable).where(and(eq(contactsTable.businessId, businessId), samePhone(contactsTable.phone, body.phone as string))).limit(1);
+
+  // Validate consent evidence before claiming the replay-dedupe event ID.
+  let consent: IntakeConsent | null = null;
+  if (!existing) {
+    try {
+      consent = resolveIntakeConsent(body, formId, consentText);
+    } catch (error) {
+      if (error instanceof ConsentEvidenceError) {
+        res.status(error.statusCode).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }
+
   // Replay deduplication: identical signed deliveries or reused x-event-id /
   // event_id values for the same workspace are rejected idempotently before
   // touching contacts, leads, or the call queue.
@@ -316,21 +348,7 @@ router.post("/webhooks/intake", async (req, res): Promise<void> => {
     res.status(200).json({ accepted: false, reason: "duplicate", replay: true });
     return;
   }
-  // Industry fields. Validated before anything is written, so a malformed
-  // payload creates nothing.
-  const detailsResult = validateDetails(body.details);
-  if (!detailsResult.ok) {
-    res.status(400).json({ error: detailsResult.error });
-    return;
-  }
-  const details = detailsResult.details;
-  if (body.consent_text !== undefined && (typeof body.consent_text !== "string" || body.consent_text.length > 1000)) {
-    res.status(400).json({ error: "consent_text must be a string of at most 1000 characters." });
-    return;
-  }
-  const consentText = typeof body.consent_text === "string" ? body.consent_text.trim() : "";
-  const formId = typeof body.form_id === "string" ? body.form_id.trim().slice(0, 100) : "";
-  const [existing] = await db.select({ id: contactsTable.id, phone: contactsTable.phone }).from(contactsTable).where(and(eq(contactsTable.businessId, businessId), samePhone(contactsTable.phone, body.phone as string))).limit(1);
+
   if (existing) {
     // A lead source revoking consent for someone we already hold must take
     // effect. Previously the duplicate check returned first, so a
@@ -344,26 +362,11 @@ router.post("/webhooks/intake", async (req, res): Promise<void> => {
     res.status(200).json({ accepted: false, reason: "duplicate" });
     return;
   }
-  // Launch gate: the signed intake payload must carry explicit consent
-  // evidence. A lead with no recorded reason it is lawful to call lands as
-  // "unknown" and is never dialed — the policy gate blocks it and the
-  // console shows why. `consent_status: "valid"` without a
-  // `consent_source` is rejected outright rather than silently downgraded,
-  // so a miswired lead source is visible to whoever integrated it.
-  let consent: IntakeConsent;
-  try {
-    consent = resolveIntakeConsent(body, formId, consentText);
-  } catch (error) {
-    if (error instanceof ConsentEvidenceError) {
-      res.status(error.statusCode).json({ error: error.message });
-      return;
-    }
-    throw error;
-  }
+  const resolvedConsent = consent!;
 
   const contactId = `contact_${crypto.randomUUID().slice(0, 12)}`;
   const leadId = `lead_${crypto.randomUUID().slice(0, 12)}`;
-  await db.insert(contactsTable).values({ id: contactId, businessId, name, phone, email: typeof body.email === "string" ? body.email : null, timezone: timezoneForUSPhoneNumber(phone), consentStatus: consent.consentStatus, consentSource: consent.consentSource, consentAt: consent.consentAt, consentEvidence: consent.evidenceText });
+  await db.insert(contactsTable).values({ id: contactId, businessId, name, phone, email: typeof body.email === "string" ? body.email : null, timezone: timezoneForUSPhoneNumber(phone), consentStatus: resolvedConsent.consentStatus, consentSource: resolvedConsent.consentSource, consentAt: resolvedConsent.consentAt, consentEvidence: resolvedConsent.evidenceText });
   // Urgency and the service-area decision are made here, once, from the
   // workspace's profile; the engine itself never branches on an industry.
   const urgency = classifyUrgency(getProfile(business.vertical), { urgency: body.urgency, problem: details.problem });
@@ -386,7 +389,7 @@ router.post("/webhooks/intake", async (req, res): Promise<void> => {
     details,
     urgency,
   });
-  await db.insert(activitiesTable).values({ id: `activity_${crypto.randomUUID().slice(0, 12)}`, businessId, type: "intake", title: `New lead received for ${name}`, detail: `Authenticated intake webhook accepted · ${describeConsent(consent)}` });
+  await db.insert(activitiesTable).values({ id: `activity_${crypto.randomUUID().slice(0, 12)}`, businessId, type: "intake", title: `New lead received for ${name}`, detail: `Authenticated intake webhook accepted · ${describeConsent(resolvedConsent)}` });
   if (outOfArea) {
     await db.insert(activitiesTable).values({
       id: `activity_${crypto.randomUUID().slice(0, 12)}`,
@@ -404,7 +407,7 @@ router.post("/webhooks/intake", async (req, res): Promise<void> => {
       phone,
       source: typeof body.source === "string" ? body.source : "webhook",
       details,
-      consentStatus: consent.consentStatus,
+      consentStatus: resolvedConsent.consentStatus,
       outOfArea,
     });
   }
@@ -420,7 +423,7 @@ router.post("/webhooks/intake", async (req, res): Promise<void> => {
       source: typeof body.source === "string" ? body.source : "webhook",
       urgency,
       out_of_area: outOfArea,
-      consent_status: consent.consentStatus,
+      consent_status: resolvedConsent.consentStatus,
       details,
     },
   });
@@ -470,7 +473,7 @@ router.post("/webhooks/intake", async (req, res): Promise<void> => {
   res.status(201).json({
     accepted: true,
     lead_id: leadId,
-    consent_status: consent.consentStatus,
+    consent_status: resolvedConsent.consentStatus,
     urgency,
     call: callState,
   });
@@ -478,26 +481,43 @@ router.post("/webhooks/intake", async (req, res): Promise<void> => {
 
 router.post("/webhooks/retell", async (req, res): Promise<void> => {
   const config = providerConfig();
-  // Retell signs with the API key that has the "webhook" badge, using
-  // v={timestamp},d={hex} over rawBody+timestamp — not the generic
-  // sha256-of-body scheme used elsewhere. See verifyRetellSignature.
-  const webhookKey = config.retell.webhookSecret ?? config.retell.apiKey;
-  if (!verifyRetellSignature(rawBody(req), req.get("x-retell-signature"), webhookKey)) {
-    res.status(401).json({ error: "Invalid Retell signature" });
-    return;
-  }
-  const body = req.body as Record<string, unknown>;
+  const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
   // Retell's real envelope is { event, call: {...} } — pull call fields
   // from the nested object, not the top level.
   const call = extractRetellCall(body);
   const callId = typeof call.call_id === "string" ? call.call_id : "";
   const metadata = (call.metadata && typeof call.metadata === "object" ? call.metadata : {}) as Record<string, unknown>;
   const businessId = typeof metadata.business_id === "string" ? metadata.business_id : "";
+
+  const sigHeader = req.get("x-retell-signature");
+  const globalWebhookKey = config.retell.webhookSecret ?? config.retell.apiKey;
+  let signatureValid = verifyRetellSignature(rawBody(req), sigHeader, globalWebhookKey);
+
+  // Per-tenant Retell API key support: if the workspace uses its own Retell
+  // account key, Retell signs webhooks with that tenant key rather than the
+  // platform-wide RETELL_API_KEY. Look up the tenant key only when the global
+  // signature check did not match, and verify using the same HMAC scheme.
+  let business: { id: string; retellApiKeyEncrypted: string | null } | undefined;
+  if (businessId) {
+    [business] = await db
+      .select({ id: businessesTable.id, retellApiKeyEncrypted: businessesTable.retellApiKeyEncrypted })
+      .from(businessesTable)
+      .where(eq(businessesTable.id, businessId))
+      .limit(1);
+    if (!signatureValid && business?.retellApiKeyEncrypted) {
+      const tenantRetellKey = decryptCredential(business.retellApiKeyEncrypted) ?? undefined;
+      signatureValid = verifyRetellSignature(rawBody(req), sigHeader, tenantRetellKey);
+    }
+  }
+
+  if (!signatureValid) {
+    res.status(401).json({ error: "Invalid Retell signature" });
+    return;
+  }
   if (!callId || !businessId) {
     res.status(400).json({ error: "call.call_id and call.metadata.business_id are required" });
     return;
   }
-  const [business] = await db.select({ id: businessesTable.id }).from(businessesTable).where(eq(businessesTable.id, businessId)).limit(1);
   if (!business) {
     // Without this check, an unknown business_id (malformed payload, stale
     // metadata, or a bad-faith request that got past signature verification
@@ -765,6 +785,103 @@ router.post("/webhooks/calcom", async (req, res): Promise<void> => {
     }
   }
   res.status(202).json({ accepted: true, duplicate: !accepted });
+});
+
+const SMS_OPT_OUT_KEYWORDS = new Set([
+  "stop",
+  "stopall",
+  "unsubscribe",
+  "cancel",
+  "end",
+  "quit",
+  "revoke",
+  "optout",
+]);
+
+/**
+ * Inbound Twilio SMS webhook for A2P 10DLC / TCPA opt-out compliance (STOP)
+ * and operator-visible lead replies. Configure your Twilio number's Messaging
+ * webhook to: POST https://<your-domain>/api/webhooks/twilio/sms?businessId=<id>
+ */
+router.post("/webhooks/twilio/sms", async (req, res): Promise<void> => {
+  const config = providerConfig();
+  const twilioSignatureValid = verifyTwilioSignature(
+    `${req.protocol}://${req.get("host")}${req.originalUrl}`,
+    req.body as Record<string, unknown>,
+    req.get("x-twilio-signature"),
+    config.twilio.authToken,
+  );
+  const signedBodyValid = verifyWebhookSignature(rawBody(req), signatureFor(req), config.twilio.webhookSecret);
+  if (!twilioSignatureValid && !signedBodyValid) {
+    res.status(401).json({ error: "Invalid Twilio signature" });
+    return;
+  }
+
+  const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+  const fromRaw = typeof body.From === "string" ? body.From.trim() : "";
+  const messageBody = typeof body.Body === "string" ? body.Body.trim() : "";
+  const businessId =
+    (typeof body.BusinessId === "string" && body.BusinessId.trim()) ||
+    (typeof req.query.businessId === "string" && req.query.businessId.trim()) ||
+    "";
+  if (!fromRaw || !businessId) {
+    res.status(400).json({ error: "From and a business-scoped callback (businessId) are required" });
+    return;
+  }
+
+  const [business] = await db
+    .select({ id: businessesTable.id })
+    .from(businessesTable)
+    .where(eq(businessesTable.id, businessId))
+    .limit(1);
+  if (!business) {
+    res.status(404).json({ error: "Unknown business_id" });
+    return;
+  }
+
+  const messageSid = typeof body.MessageSid === "string" ? body.MessageSid : undefined;
+  const accepted = await acceptProviderEvent({
+    businessId,
+    provider: "TwilioSMS",
+    externalEventId: messageSid ?? eventId(req, body),
+    eventType: "inbound_sms",
+    payload: body,
+  });
+
+  if (accepted) {
+    const normalizedFrom = normalizePhone(fromRaw);
+    const normalizedKeyword = messageBody.toLowerCase().replace(/[^a-z]/g, "");
+    const isOptOut = SMS_OPT_OUT_KEYWORDS.has(normalizedKeyword);
+    const [contact] = await db
+      .select({ id: contactsTable.id, name: contactsTable.name, phone: contactsTable.phone })
+      .from(contactsTable)
+      .where(and(eq(contactsTable.businessId, businessId), samePhone(contactsTable.phone, fromRaw)))
+      .limit(1);
+
+    if (isOptOut) {
+      await suppressContact(db, {
+        businessId,
+        contactId: contact?.id ?? null,
+        phone: contact?.phone ?? normalizedFrom,
+        reason: `SMS opt-out (${messageBody || "STOP"})`,
+        source: "sms_stop",
+      });
+      res.type("text/xml").status(200).send(
+        '<?xml version="1.0" encoding="UTF-8"?><Response><Message>You have been unsubscribed and will no longer receive messages or calls from us.</Message></Response>',
+      );
+      return;
+    }
+
+    await db.insert(activitiesTable).values({
+      id: `activity_${crypto.randomUUID().slice(0, 12)}`,
+      businessId,
+      type: "message",
+      title: `Inbound SMS reply from ${contact?.name ?? normalizedFrom}`,
+      detail: messageBody ? messageBody.slice(0, 500) : "(empty SMS body)",
+    });
+  }
+
+  res.type("text/xml").status(200).send('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
 });
 
 router.post("/webhooks/stripe", async (req, res): Promise<void> => {

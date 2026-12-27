@@ -131,18 +131,14 @@ async function waitForHttp(url, what, timeoutMs = 90_000) {
   fail(`${what} did not answer ${url} within ${timeoutMs / 1000}s`);
 }
 
-function pnpm(args, extraEnv = {}) {
-  const pnpmCmd = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+function npm(args, extraEnv = {}) {
+  const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
   return new Promise((resolve, reject) => {
-    execFile(pnpmCmd, args, { cwd: REPO_ROOT, env: { ...process.env, ...extraEnv }, shell: process.platform === "win32" }, (error, stdout, stderr) => {
-      if (error) reject(new Error(`${pnpmBin(args)}: ${stderr || error.message}`));
+    execFile(npmCmd, args, { cwd: REPO_ROOT, env: { ...process.env, ...extraEnv }, shell: process.platform === "win32" }, (error, stdout, stderr) => {
+      if (error) reject(new Error(`npm ${args.join(" ")}: ${stderr || error.message}`));
       else resolve(stdout);
     });
   });
-}
-
-function pnpmBin(args) {
-  return `pnpm ${args.join(" ")}`;
 }
 
 async function portInUse(port) {
@@ -164,8 +160,8 @@ async function main() {
   }
 
   if (!fs.existsSync(path.join(REPO_ROOT, "node_modules"))) {
-    log("install", "node_modules missing — running pnpm install (first run can take a few minutes) …");
-    await pnpm(["install"]);
+    log("install", "node_modules missing — running npm install (first run can take a few minutes) …");
+    await npm(["install"]);
     log("install", "done");
   }
 
@@ -173,7 +169,7 @@ async function main() {
     fs.rmSync(PG_DATA_DIR, { recursive: true, force: true });
     log("reset", "removed .devdata/pglite — starting with a fresh demo database");
   } else {
-    log("db", `reusing demo database at .devdata/pglite (pnpm demo --reset for a fresh one)`);
+    log("db", `reusing demo database at .devdata/pglite (npm run demo --reset for a fresh one)`);
   }
 
   log("postgres", `starting embedded PostgreSQL on 127.0.0.1:${PG_PORT} …`);
@@ -189,7 +185,7 @@ async function main() {
   // replay 0000, fail, and — before this fix — swallow the error. Any
   // migration added later would then never reach this database.
   log("schema", "applying migrations (drizzle-kit migrate) …");
-  await pnpm(["--filter", "@workspace/db", "run", "migrate"], { DATABASE_URL });
+  await npm(["run", "migrate", "--workspace=@workspace/db"], { DATABASE_URL });
   log("schema", "applied");
 
   log("stubs", `starting Retell/Cal.com provider stubs on 127.0.0.1:${STUB_PORT} …`);
@@ -203,9 +199,9 @@ async function main() {
   log("build", "building operator console (Vite) …");
   // Explicit demo flag: a production console build with no Clerk key is
   // otherwise "unconfigured" (see artifacts/leadsprint/src/lib/authMode.ts).
-  await pnpm(["--filter", "@workspace/leadsprint", "run", "build"], { VITE_LEADSPRINT_DEMO_AUTH: "true" });
+  await npm(["run", "build", "--workspace=@workspace/leadsprint"], { VITE_LEADSPRINT_DEMO_AUTH: "true" });
   log("build", "building API server (esbuild) …");
-  await pnpm(["--filter", "@workspace/api-server", "run", "build"]);
+  await npm(["run", "build", "--workspace=@workspace/api-server"]);
   log("build", "done");
 
   const apiEnv = {

@@ -86,18 +86,19 @@ export async function isPhoneSuppressed(db: Db, businessId: string, phone: strin
   return Boolean(hit);
 }
 
-export type SuppressionSource = "operator" | "agent_opt_out" | "intake_revoked";
+export type SuppressionSource = "operator" | "agent_opt_out" | "intake_revoked" | "sms_stop";
 
 /**
- * Records a do-not-call decision for one contact: the contact's consent is
- * revoked, every lead on it stops being worked, and the number goes on the
- * business's suppression list so a re-submitted or re-imported copy of it is
- * blocked too. Idempotent — a second opt-out for the same number adds no
- * second suppression row.
+ * Records a do-not-call decision for one contact (or a raw phone number when
+ * an opt-out arrives before a contact row exists, e.g. inbound SMS STOP):
+ * any matching contact's consent is revoked, every lead on it stops being
+ * worked, and the number goes on the business's suppression list so a
+ * re-submitted or re-imported copy of it is blocked too. Idempotent — a second
+ * opt-out for the same number adds no second suppression row.
  */
 export async function suppressContact(db: Db, input: {
   businessId: string;
-  contactId: string;
+  contactId: string | null;
   phone: string;
   reason: string;
   source: SuppressionSource;
@@ -106,15 +107,17 @@ export async function suppressContact(db: Db, input: {
   const phone = normalizePhone(input.phone);
   const now = new Date();
 
-  await db
-    .update(contactsTable)
-    .set({ suppressedAt: now, consentStatus: "revoked" })
-    .where(and(eq(contactsTable.id, contactId), eq(contactsTable.businessId, businessId)));
+  if (contactId) {
+    await db
+      .update(contactsTable)
+      .set({ suppressedAt: now, consentStatus: "revoked" })
+      .where(and(eq(contactsTable.id, contactId), eq(contactsTable.businessId, businessId)));
 
-  await db
-    .update(leadsTable)
-    .set({ status: "suppressed", nextAction: "Do not call — opted out", updatedAt: now })
-    .where(and(eq(leadsTable.contactId, contactId), eq(leadsTable.businessId, businessId)));
+    await db
+      .update(leadsTable)
+      .set({ status: "suppressed", nextAction: "Do not call — opted out", updatedAt: now })
+      .where(and(eq(leadsTable.contactId, contactId), eq(leadsTable.businessId, businessId)));
+  }
 
   if (!(await isPhoneSuppressed(db, businessId, phone))) {
     await db.insert(suppressionsTable).values({
@@ -133,7 +136,12 @@ export async function suppressContact(db: Db, input: {
     // import, intake, message, policy) — an unknown type makes the whole
     // activity feed fail response validation.
     type: "policy",
-    title: source === "agent_opt_out" ? "Caller asked not to be called again" : "Contact added to do-not-call list",
+    title:
+      source === "agent_opt_out"
+        ? "Caller asked not to be called again"
+        : source === "sms_stop"
+          ? "SMS recipient opted out (STOP)"
+          : "Contact added to do-not-call list",
     detail: `${phone} · ${reason}`,
   });
 }

@@ -10,12 +10,9 @@ import { shadcn } from "@clerk/themes";
 import {
   AlertTriangle,
   BarChart3,
-  Bot,
   Building2,
   CalendarDays,
   ChevronsUpDown,
-  CreditCard,
-  Globe,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -23,9 +20,7 @@ import {
   Plus,
   Settings,
   ShieldCheck,
-  Users,
   UsersRound,
-  Webhook,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -59,6 +54,7 @@ import IntegrationsPage from "@/pages/integrations";
 import BusinessesPage from "@/pages/businesses";
 import AgentsPage from "@/pages/agents";
 import LandingPage from "@/pages/landing";
+import { PrivacyPage, TermsPage } from "@/pages/legal";
 import { useBusinesses } from "@/lib/multiBusinessApi";
 
 const queryClient = new QueryClient();
@@ -69,53 +65,30 @@ interface NavItem {
   icon: LucideIcon;
 }
 
-interface NavGroup {
-  label: string;
-  items: NavItem[];
-}
-
-const navGroups: NavGroup[] = [
-  {
-    label: "Work",
-    items: [
-      { href: "/workspace", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/workspace/leads", label: "Leads", icon: UsersRound },
-      { href: "/workspace/calls", label: "Calls", icon: PhoneCall },
-      {
-        href: "/workspace/appointments",
-        label: "Appointments",
-        icon: CalendarDays,
-      },
-    ],
-  },
-  {
-    label: "Agents & Stack",
-    items: [
-      { href: "/workspace/businesses", label: "Businesses", icon: Building2 },
-      { href: "/workspace/agents", label: "AI Agents", icon: Bot },
-      { href: "/workspace/integrations", label: "Integrations", icon: Webhook },
-    ],
-  },
-  {
-    label: "Manage",
-    items: [
-      { href: "/workspace/contacts", label: "Contacts", icon: UsersRound },
-      { href: "/workspace/team", label: "Team & Roles", icon: Users },
-      { href: "/workspace/billing", label: "Billing & Caps", icon: CreditCard },
-    ],
-  },
-  {
-    label: "Insights",
-    items: [
-      { href: "/workspace/reports", label: "Reports", icon: BarChart3 },
-    ],
-  },
+const primaryNavItems: NavItem[] = [
+  { href: "/workspace", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/workspace/leads", label: "Leads", icon: UsersRound },
+  { href: "/workspace/calls", label: "Calls", icon: PhoneCall },
+  { href: "/workspace/appointments", label: "Appointments", icon: CalendarDays },
+  { href: "/workspace/reports", label: "Reports", icon: BarChart3 },
 ];
 
-const utilityItems: NavItem[] = [
-  { href: "/product", label: "Product & Pricing", icon: Globe },
-  { href: "/workspace/business-settings", label: "Settings", icon: Settings },
+const leadsSubTabs: Array<{ href: string; label: string }> = [
+  { href: "/workspace/leads", label: "Leads" },
+  { href: "/workspace/contacts", label: "Contacts & DNC" },
 ];
+
+const settingsSubTabs: Array<{ href: string; label: string }> = [
+  { href: "/workspace/business-settings", label: "General" },
+  { href: "/workspace/agents", label: "AI Agents" },
+  { href: "/workspace/integrations", label: "Integrations" },
+  { href: "/workspace/businesses", label: "Businesses" },
+  { href: "/workspace/team", label: "Team" },
+  { href: "/workspace/billing", label: "Billing" },
+];
+
+const SETTINGS_PATHS = new Set(settingsSubTabs.map((t) => t.href));
+const LEADS_PATHS = new Set(leadsSubTabs.map((t) => t.href));
 
 const pageMeta: Record<
   string,
@@ -328,10 +301,13 @@ function Shell({ children, session }: { children: ReactNode; session: any }) {
   const handleSignOut = () =>
     signOutAction(basePath || "/").then(() => setLocation("/"));
 
+  const isLeadsSection = LEADS_PATHS.has(location);
+  const isSettingsSection = SETTINGS_PATHS.has(location);
+
   return (
     <div className="min-h-[100dvh] bg-[hsl(var(--background))] text-[hsl(var(--foreground))]">
       <aside
-        className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] px-3 py-4 text-[hsl(var(--sidebar-foreground))] transition-transform duration-300 md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-30 flex w-60 flex-col border-r border-[hsl(var(--sidebar-border))] bg-[hsl(var(--sidebar))] px-3 py-4 text-[hsl(var(--sidebar-foreground))] transition-transform duration-200 md:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -341,16 +317,14 @@ function Shell({ children, session }: { children: ReactNode; session: any }) {
             className="flex items-center gap-2.5"
             data-testid="link-brand"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]">
-              <div className="flex items-end gap-0.5 h-3.5">
-                <span className="w-0.5 bg-[hsl(var(--primary-foreground))] rounded-full h-1.5"></span>
-                <span className="w-0.5 bg-[hsl(var(--primary-foreground))] rounded-full h-3.5"></span>
-                <span className="w-0.5 bg-[hsl(var(--primary-foreground))] rounded-full h-2.5"></span>
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#6366f1] via-[#4f46e5] to-[#0f172a] text-white shadow-[0_2px_8px_rgba(79,70,229,0.35)]">
+              <div className="flex h-3 items-end gap-0.5">
+                <span className="h-1.5 w-0.5 rounded-full bg-white"></span>
+                <span className="h-3 w-0.5 rounded-full bg-white"></span>
+                <span className="h-2 w-0.5 rounded-full bg-white"></span>
               </div>
             </div>
-            <span className="text-sm font-bold tracking-tight">
-              LeadSprint
-            </span>
+            <span className="text-sm font-bold tracking-tight">LeadSprint</span>
           </Link>
           <button
             className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] md:hidden"
@@ -376,7 +350,7 @@ function Shell({ children, session }: { children: ReactNode; session: any }) {
                 elements: {
                   rootBox: "w-full",
                   organizationSwitcherTrigger:
-                    "w-full justify-between rounded-lg border border-[hsl(var(--sidebar-border))] px-2.5 py-1.5 text-xs font-semibold",
+                    "w-full justify-between rounded-lg border border-[hsl(var(--sidebar-border))] px-2.5 py-1.5 text-xs font-medium",
                 },
               }}
             />
@@ -384,99 +358,78 @@ function Shell({ children, session }: { children: ReactNode; session: any }) {
         )}
 
         <nav
-          className="mt-6 min-h-0 flex-1 space-y-2 overflow-y-auto px-1"
+          className="mt-5 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1"
           aria-label="Main navigation"
         >
-          {navGroups.map((group) => (
-            <section
-              key={group.label}
-              aria-labelledby={`nav-group-${group.label.toLowerCase().replaceAll(" ", "-")}`}
-            >
-              <h2
-                id={`nav-group-${group.label.toLowerCase().replaceAll(" ", "-")}`}
-                className="px-3 text-xs font-semibold uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]"
+          {primaryNavItems.map((item) => {
+            const active =
+              item.href === location ||
+              (item.href === "/workspace/leads" && isLeadsSection);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                data-testid={`link-nav-${item.label.toLowerCase().replaceAll(" ", "-")}`}
+                className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors ${
+                  active
+                    ? "bg-indigo-50 font-semibold text-indigo-700"
+                    : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))]"
+                }`}
               >
-                {group.label}
-              </h2>
-              <div className="mt-1.5 space-y-0.5">
-                {group.items.map((item) => {
-                  const active = item.href === location;
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      data-testid={`link-nav-${item.label.toLowerCase().replaceAll(" ", "-")}`}
-                      className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
-                        active
-                          ? "bg-[hsl(var(--primary))/0.10] text-[hsl(var(--primary))]"
-                          : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))]"
-                      }`}
-                    >
-                      <Icon
-                        size={16}
-                        strokeWidth={active ? 2.2 : 1.6}
-                        className={
-                          active
-                            ? "text-[hsl(var(--primary))]"
-                            : "text-[hsl(var(--muted-foreground))] group-hover:text-[hsl(var(--foreground))]"
-                        }
-                      />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+                <Icon
+                  size={16}
+                  strokeWidth={active ? 2 : 1.6}
+                  className={
+                    active
+                      ? "text-[hsl(var(--primary))]"
+                      : "text-[hsl(var(--muted-foreground))] group-hover:text-[hsl(var(--foreground))]"
+                  }
+                />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="mt-auto border-t border-[hsl(var(--sidebar-border))] px-2 pt-4">
-          <div className="space-y-0.5 pb-3">
-            {utilityItems.map((item) => {
-              const active = item.href === location;
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  data-testid={`link-nav-${item.label.toLowerCase().replaceAll(" ", "-")}`}
-                  className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
-                    active
-                      ? "bg-[hsl(var(--primary))/0.10] text-[hsl(var(--primary))]"
-                      : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))]"
-                  }`}
-                >
-                  <Icon
-                    size={16}
-                    strokeWidth={active ? 2.2 : 1.6}
-                    className={
-                      active
-                        ? "text-[hsl(var(--primary))]"
-                        : "text-[hsl(var(--muted-foreground))] group-hover:text-[hsl(var(--foreground))]"
-                    }
-                  />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[hsl(var(--muted))] font-mono text-xs font-bold text-[hsl(var(--muted-foreground))]">
+        <div className="mt-auto space-y-2 border-t border-[hsl(var(--sidebar-border))] px-1 pt-3">
+          <Link
+            href="/workspace/business-settings"
+            onClick={() => setMobileOpen(false)}
+            data-testid="link-nav-settings"
+            className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors ${
+              isSettingsSection
+                ? "bg-indigo-50 font-semibold text-indigo-700"
+                : "text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))]"
+            }`}
+          >
+            <Settings
+              size={16}
+              strokeWidth={isSettingsSection ? 2 : 1.6}
+              className={
+                isSettingsSection
+                  ? "text-[hsl(var(--primary))]"
+                  : "text-[hsl(var(--muted-foreground))] group-hover:text-[hsl(var(--foreground))]"
+              }
+            />
+            <span>Settings</span>
+          </Link>
+
+          <div className="flex items-center gap-2.5 px-2 pt-1">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--muted))] text-xs font-semibold text-[hsl(var(--muted-foreground))]">
               {initials(user?.name || "Operator")}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-[hsl(var(--foreground))]">
+              <p className="truncate text-xs font-medium text-[hsl(var(--foreground))]">
                 {user?.name || "Operator"}
               </p>
-              <p className="truncate text-xs text-[hsl(var(--muted-foreground))] font-mono capitalize">
+              <p className="truncate text-[11px] capitalize text-[hsl(var(--muted-foreground))]">
                 {user?.role || "Operator"}
               </p>
             </div>
             <button
-              className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--destructive))] transition"
+              className="rounded-md p-1 text-[hsl(var(--muted-foreground))] transition hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--destructive))]"
               onClick={handleSignOut}
               data-testid="button-logout"
               title="Sign out"
@@ -489,37 +442,80 @@ function Shell({ children, session }: { children: ReactNode; session: any }) {
 
       {mobileOpen && (
         <button
-          className="fixed inset-0 z-20 bg-[hsl(var(--foreground))]/0.20 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-20 bg-black/25 backdrop-blur-[1px] md:hidden"
           onClick={() => setMobileOpen(false)}
           data-testid="button-close-overlay"
           aria-label="Close menu"
         />
       )}
 
-      <main className="min-h-[100dvh] md:pl-64">
+      <main className="min-h-[100dvh] md:pl-60">
         <DemoAuthBanner />
 
-        <header className="sticky top-0 z-20 border-b border-[hsl(var(--border))]/60 bg-[hsl(var(--background))]/80 backdrop-blur-md">
-          <div className="flex h-14 items-center px-5 sm:px-8">
-            <button
-              className="rounded-md p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] md:hidden"
-              onClick={() => setMobileOpen(true)}
-              data-testid="button-open-menu"
-            >
-              <Menu size={18} />
-            </button>
-            <div className="ml-3 flex flex-col">
-              <p className="text-xs font-bold uppercase tracking-[.16em] text-[hsl(var(--muted-foreground))]">
-                {meta.eyebrow}
-              </p>
-              <p className="text-sm font-semibold tracking-tight text-[hsl(var(--foreground))]">
-                {meta.title}
-              </p>
-            </div>
-          </div>
+        {/* Slim mobile-only top bar — avoids duplicate desktop header above PageHeader */}
+        <header className="sticky top-0 z-20 flex h-12 items-center gap-3 border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/90 px-4 backdrop-blur-md md:hidden">
+          <button
+            className="rounded-md p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))]"
+            onClick={() => setMobileOpen(true)}
+            data-testid="button-open-menu"
+            aria-label="Open menu"
+          >
+            <Menu size={18} />
+          </button>
+          <p className="truncate text-sm font-semibold text-[hsl(var(--foreground))]">
+            {meta.title}
+          </p>
         </header>
 
-        <div className="mx-auto max-w-[1500px] px-5 py-6 sm:px-8">
+        <div className="mx-auto max-w-[1280px] px-5 py-6 sm:px-8 sm:py-8">
+          {isLeadsSection && (
+            <nav
+              aria-label="Leads views"
+              className="mb-6 flex items-center gap-1 border-b border-[hsl(var(--border))]"
+            >
+              {leadsSubTabs.map((tab) => {
+                const active = location === tab.href;
+                return (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    className={`-mb-px border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+                      active
+                        ? "border-[hsl(var(--primary))] text-[hsl(var(--foreground))]"
+                        : "border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
+                    }`}
+                  >
+                    {tab.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+
+          {isSettingsSection && (
+            <nav
+              aria-label="Settings sections"
+              className="mb-6 flex items-center gap-1 overflow-x-auto border-b border-[hsl(var(--border))]"
+            >
+              {settingsSubTabs.map((tab) => {
+                const active = location === tab.href;
+                return (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+                      active
+                        ? "border-[hsl(var(--primary))] text-[hsl(var(--foreground))]"
+                        : "border-transparent text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
+                    }`}
+                  >
+                    {tab.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+
           {children}
         </div>
       </main>
@@ -757,15 +753,15 @@ const clerkAppearance = {
     logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
   },
   variables: {
-    colorPrimary: "#347f9b",
-    colorForeground: "#142b36",
-    colorMutedForeground: "#607681",
-    colorDanger: "#d6383e",
+    colorPrimary: "#4f46e5",
+    colorForeground: "#0f172a",
+    colorMutedForeground: "#64748b",
+    colorDanger: "#e11d48",
     colorBackground: "#ffffff",
-    colorInput: "#d5e3e8",
-    colorInputForeground: "#142b36",
-    colorNeutral: "#d5e3e8",
-    fontFamily: "Inter, sans-serif",
+    colorInput: "#e2e8f0",
+    colorInputForeground: "#0f172a",
+    colorNeutral: "#e2e8f0",
+    fontFamily: "DM Sans, Inter, sans-serif",
     borderRadius: "0.5rem",
   },
   elements: {
@@ -773,26 +769,26 @@ const clerkAppearance = {
     cardBox: "bg-[#ffffff] rounded-xl w-[440px] max-w-full overflow-hidden",
     card: "!shadow-none !border-0 !bg-transparent !rounded-none",
     footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
-    headerTitle: "text-[#142b36]",
-    headerSubtitle: "text-[#607681]",
-    socialButtonsBlockButtonText: "text-[#142b36]",
-    formFieldLabel: "text-[#142b36]",
-    footerActionLink: "text-[#347f9b]",
-    footerActionText: "text-[#607681]",
-    dividerText: "text-[#607681]",
-    identityPreviewEditButton: "text-[#347f9b]",
-    formFieldSuccessText: "text-[#23875b]",
-    alertText: "text-[#d6383e]",
+    headerTitle: "text-[#0f172a]",
+    headerSubtitle: "text-[#64748b]",
+    socialButtonsBlockButtonText: "text-[#0f172a]",
+    formFieldLabel: "text-[#0f172a]",
+    footerActionLink: "text-[#4f46e5]",
+    footerActionText: "text-[#64748b]",
+    dividerText: "text-[#64748b]",
+    identityPreviewEditButton: "text-[#4f46e5]",
+    formFieldSuccessText: "text-[#059669]",
+    alertText: "text-[#e11d48]",
     logoBox: "mb-4",
     logoImage: "h-10 w-10 rounded-xl",
-    socialButtonsBlockButton: "border-[#d5e3e8] bg-white hover:bg-[#edf5f7]",
-    formButtonPrimary: "bg-[#347f9b] hover:bg-[#5b48d9]",
-    formFieldInput: "border-[#d5e3e8] bg-white text-[#142b36]",
+    socialButtonsBlockButton: "border-[#e2e8f0] bg-white hover:bg-[#f1f5f9]",
+    formButtonPrimary: "bg-[#4f46e5] hover:bg-[#4338ca]",
+    formFieldInput: "border-[#e2e8f0] bg-white text-[#0f172a]",
     footerAction: "bg-transparent",
-    dividerLine: "bg-[#d5e3e8]",
-    alert: "border-[#f9d6d3] bg-[#fdf4f1]",
-    otpCodeFieldInput: "border-[#d5e3e8] bg-white text-[#142b36]",
-    formFieldRow: "text-[#142b36]",
+    dividerLine: "bg-[#e2e8f0]",
+    alert: "border-rose-200 bg-rose-50",
+    otpCodeFieldInput: "border-[#e2e8f0] bg-white text-[#0f172a]",
+    formFieldRow: "text-[#0f172a]",
     main: "bg-transparent",
   },
 };
@@ -801,6 +797,8 @@ function Router() {
   return (
     <Switch>
       <Route path="/product" component={ProductShowcaseRoute} />
+      <Route path="/privacy" component={PrivacyPage} />
+      <Route path="/terms" component={TermsPage} />
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
       <Route path="/" component={HomeRoute} />

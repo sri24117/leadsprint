@@ -33,6 +33,7 @@ import {
   validateSafeWebhookUrl,
 } from "../lib/outboundWebhooks";
 import { normalizeRole, type WorkspaceRole } from "../middlewares/auth";
+import { PLAN_LIMITS, normalizePlanTier, planLimitsEnforced } from "../lib/stripe";
 
 export { validateSafeWebhookUrl };
 
@@ -516,6 +517,36 @@ export function createMultiBusinessRouter(deps: {
       res.status(400).json({ error: err instanceof Error ? err.message : "Invalid business payload" });
       return;
     }
+    const activeBizId = deps.scopedBusinessId(req);
+    if (planLimitsEnforced()) {
+      const [activeBiz] = await db
+        .select({ planTier: businessesTable.planTier })
+        .from(businessesTable)
+        .where(eq(businessesTable.id, activeBizId))
+        .limit(1);
+      const tier = normalizePlanTier(activeBiz?.planTier);
+      const maxBusinesses = PLAN_LIMITS[tier].maxBusinesses;
+      if (maxBusinesses !== null) {
+        const ownedMemberships = await db
+          .select({ businessId: businessMembershipsTable.businessId })
+          .from(businessMembershipsTable)
+          .where(eq(businessMembershipsTable.userId, userId));
+        const [userRow] = await db
+          .select({ businessId: usersTable.businessId })
+          .from(usersTable)
+          .where(eq(usersTable.id, userId))
+          .limit(1);
+        const accessibleIds = new Set(ownedMemberships.map((m) => m.businessId));
+        if (userRow?.businessId) accessibleIds.add(userRow.businessId);
+        if (accessibleIds.size >= maxBusinesses) {
+          res.status(402).json({
+            error: `Your ${tier} plan allows up to ${maxBusinesses} business workspace${maxBusinesses === 1 ? "" : "s"}. Upgrade in Billing to add more.`,
+          });
+          return;
+        }
+      }
+    }
+
     const blueprint = getBlueprintByKey(data.blueprint_key);
     const vertical = data.vertical ?? blueprint?.vertical ?? "real_estate";
     const profile = getProfile(vertical);
@@ -663,6 +694,22 @@ export function createMultiBusinessRouter(deps: {
       .select({ id: businessAgentsTable.id })
       .from(businessAgentsTable)
       .where(eq(businessAgentsTable.businessId, businessId));
+
+    if (planLimitsEnforced()) {
+      const [activeBiz] = await db
+        .select({ planTier: businessesTable.planTier })
+        .from(businessesTable)
+        .where(eq(businessesTable.id, businessId))
+        .limit(1);
+      const tier = normalizePlanTier(activeBiz?.planTier);
+      const maxAgents = PLAN_LIMITS[tier].maxAgents;
+      if (maxAgents !== null && existing.length >= maxAgents) {
+        res.status(402).json({
+          error: `Your ${tier} plan allows up to ${maxAgents} AI agents per workspace. Upgrade in Billing for unlimited agents.`,
+        });
+        return;
+      }
+    }
 
     const makeDefault = body.is_default ?? existing.length === 0;
     if (makeDefault) {
