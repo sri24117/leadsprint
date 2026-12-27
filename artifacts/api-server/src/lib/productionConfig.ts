@@ -7,6 +7,8 @@
  * settings that only degrade it. Outside production it never blocks.
  */
 
+import { parseVoiceCostPerMinute } from "./voiceRate";
+
 export interface ConfigReport {
   errors: string[];
   warnings: string[];
@@ -52,6 +54,10 @@ export function checkProductionConfig(env: Env = process.env): ConfigReport {
   const secret = env["LEAD_INTAKE_WEBHOOK_SECRET"]?.trim() ?? "";
   if (isTrue(env, "INTAKE_ALLOW_GLOBAL_SECRET") && secret.length < 24) {
     errors.push("INTAKE_ALLOW_GLOBAL_SECRET=true needs a LEAD_INTAKE_WEBHOOK_SECRET of at least 24 characters.");
+  }
+
+  if (parseVoiceCostPerMinute(env["VOICE_COST_PER_MINUTE"]) === null) {
+    errors.push("VOICE_COST_PER_MINUTE must be a dollar amount per minute, such as 0.15.");
   }
 
   if (!isTrue(env, "ENABLE_INTERNAL_WORKER") && !set(env, "CRON_SECRET")) {

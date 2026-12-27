@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { workflowJobsTable, callsTable } from "@workspace/db";
 import { and, eq, lte, asc } from "drizzle-orm";
 import { dispatchQueuedCall } from "./callQueue";
+import { processMissedCallSmsJobs } from "./missedCallSms";
 
 export interface SchedulerOptions {
   enabled?: boolean;
@@ -178,6 +179,9 @@ export interface DispatchSummary {
   deferred: number;
   failed: number;
   already_handled: number;
+  sms_sent: number;
+  sms_skipped: number;
+  sms_failed: number;
 }
 
 /**
@@ -390,6 +394,10 @@ export async function processQueuedJobs(
     }
   }
 
+  // Missed-call follow-up texts ride the same drain, so they get the same
+  // atomic claim, restart safety and schedule as calls.
+  const sms = await processMissedCallSmsJobs(handle, now);
+
   return {
     jobs_seen: jobs.length,
     started,
@@ -397,6 +405,9 @@ export async function processQueuedJobs(
     deferred,
     failed,
     already_handled,
+    sms_sent: sms.sent,
+    sms_skipped: sms.skipped,
+    sms_failed: sms.failed,
   };
 }
 
