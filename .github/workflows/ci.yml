@@ -3,7 +3,7 @@ name: CI
 # Matches the Git workflow in the deploy sheet: feature branches and PRs
 # get validated before merge to main, which is what Coolify deploys from.
 # This is exactly the check that would have caught the missing-import bug
-# that broke `pnpm run typecheck` on a prior commit to main.
+# that broke `npm run typecheck` on a prior commit to main.
 
 on:
   push:
@@ -17,29 +17,28 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12
-
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: pnpm
+          cache: npm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: npm ci --no-audit --no-fund
 
       - name: Typecheck (all workspace packages)
-        run: pnpm run typecheck
+        run: npm run typecheck
 
       - name: Unit tests (policy gate + provider contracts)
-        run: pnpm --filter @workspace/api-server run test
+        run: npm run test --workspace=@workspace/api-server
+
+      - name: Console tests
+        run: npm run test --workspace=@workspace/leadsprint
 
       - name: Build API server
-        run: pnpm --filter @workspace/api-server run build
+        run: npm run build --workspace=@workspace/api-server
 
       - name: Build operator console
-        run: pnpm --filter @workspace/leadsprint run build
+        run: npm run build --workspace=@workspace/leadsprint
         env:
           PORT: "5000"
           BASE_PATH: "/"
@@ -49,23 +48,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12
-
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: pnpm
+          cache: npm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: npm ci --no-audit --no-fund
 
       - name: Check Orval codegen drift
         run: |
-          pnpm --filter @workspace/api-client-react run generate
+          npm run generate --workspace=@workspace/api-client-react
           if ! git diff --exit-code; then
-            echo "::error::Orval-generated client code has drifted from openapi.yaml. Run 'pnpm --filter @workspace/api-client-react run generate' and commit the changes."
+            echo "::error::Orval-generated client code has drifted from openapi.yaml. Run 'npm run generate --workspace=@workspace/api-client-react' and commit the changes."
             exit 1
           fi
 
@@ -80,3 +75,10 @@ jobs:
             echo "::error::Test DDL provider_events_provider_external_unique index missing business_id scope. Update testDb.ts to match lib/db/src/schema/leadsprint.ts"
             exit 1
           fi
+
+  docker-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the production image
+        run: docker build -t leadsprint:ci --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_test_ci .

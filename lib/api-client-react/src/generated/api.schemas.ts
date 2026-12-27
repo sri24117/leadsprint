@@ -77,6 +77,7 @@ export const UserRole = {
   owner: 'owner',
   admin: 'admin',
   operator: 'operator',
+  viewer: 'viewer',
 } as const;
 
 export interface User {
@@ -205,6 +206,8 @@ export interface Lead {
   phone: string;
   /** @nullable */
   email: string | null;
+  /** @nullable */
+  timezone: string | null;
   preferred_language: string;
   source: string;
   campaign: string;
@@ -344,6 +347,10 @@ export interface Call {
   duration_seconds: number | null;
   summary: string;
   outcome: string;
+  /** @nullable */
+  transcript: string | null;
+  /** @nullable */
+  recording_url: string | null;
   transferred: boolean;
   booked: boolean;
   /** @nullable */
@@ -412,6 +419,10 @@ export interface Activity {
   type: ActivityType;
   title: string;
   detail: string;
+  /** @nullable */
+  resolved_at: string | null;
+  /** @nullable */
+  resolved_by: string | null;
   created_at: string;
 }
 
@@ -441,13 +452,197 @@ export type BusinessSettings = Business & ({
   /** @nullable */
   cal_event_type_id: string | null;
   /** @nullable */
+  cal_booking_url: string | null;
+  cal_api_key_configured: boolean;
+  /** @nullable */
   retell_agent_id: string | null;
+  /** @nullable */
+  outbound_from_number: string | null;
+  retell_api_key_configured: boolean;
   /** @nullable */
   notify_email: string | null;
   service_area_zips: string[];
   /** @nullable */
   pricing_policy: string | null;
+  intake_webhook_secret_configured: boolean;
+  /** @nullable */
+  intake_webhook_secret_hint: string | null;
+  /** @nullable */
+  intake_webhook_secret_updated_at: string | null;
 });
+
+export interface IntakeSecretRotation {
+  secret: string;
+  hint: string;
+  updated_at: string;
+  business_id: string;
+  webhook_path: string;
+}
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  /** @nullable */
+  last_login_at: string | null;
+  is_current_user: boolean;
+}
+
+export type TeamInvitationStatus = typeof TeamInvitationStatus[keyof typeof TeamInvitationStatus];
+
+
+export const TeamInvitationStatus = {
+  pending: 'pending',
+  accepted: 'accepted',
+  revoked: 'revoked',
+} as const;
+
+export interface TeamInvitation {
+  id: string;
+  email: string;
+  role: UserRole;
+  status: TeamInvitationStatus;
+  invited_by: string;
+  created_at: string;
+}
+
+export interface TeamOverview {
+  business_id: string;
+  business_name: string;
+  /** @nullable */
+  clerk_org_id: string | null;
+  current_user_role: UserRole;
+  members: TeamMember[];
+  invitations: TeamInvitation[];
+}
+
+export interface ConsentAuditRecord {
+  contact_id: string;
+  name: string;
+  phone: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  timezone: string | null;
+  consent_status: ConsentStatus;
+  /** @nullable */
+  consent_source: string | null;
+  /** @nullable */
+  consent_at: string | null;
+  /** @nullable */
+  consent_evidence: string | null;
+  /** @nullable */
+  suppressed_at: string | null;
+  /** @nullable */
+  suppression_reason: string | null;
+  /** @nullable */
+  lead_source: string | null;
+}
+
+export interface ConsentAuditReport {
+  business_id: string;
+  business_name: string;
+  generated_at: string;
+  total_contacts: number;
+  valid_consent_count: number;
+  revoked_count: number;
+  unknown_count: number;
+  records: ConsentAuditRecord[];
+}
+
+export type InviteTeamMemberInputRole = typeof InviteTeamMemberInputRole[keyof typeof InviteTeamMemberInputRole];
+
+
+export const InviteTeamMemberInputRole = {
+  admin: 'admin',
+  operator: 'operator',
+  viewer: 'viewer',
+} as const;
+
+export interface InviteTeamMemberInput {
+  /** @maxLength 254 */
+  email: string;
+  role: InviteTeamMemberInputRole;
+}
+
+export type UpdateTeamMemberRoleInputRole = typeof UpdateTeamMemberRoleInputRole[keyof typeof UpdateTeamMemberRoleInputRole];
+
+
+export const UpdateTeamMemberRoleInputRole = {
+  owner: 'owner',
+  admin: 'admin',
+  operator: 'operator',
+  viewer: 'viewer',
+} as const;
+
+export interface UpdateTeamMemberRoleInput {
+  role: UpdateTeamMemberRoleInputRole;
+}
+
+export type BillingPlanTier = typeof BillingPlanTier[keyof typeof BillingPlanTier];
+
+
+export const BillingPlanTier = {
+  pilot: 'pilot',
+  growth: 'growth',
+  scale: 'scale',
+} as const;
+
+export type BillingStatus = typeof BillingStatus[keyof typeof BillingStatus];
+
+
+export const BillingStatus = {
+  active: 'active',
+  trialing: 'trialing',
+  past_due: 'past_due',
+  canceled: 'canceled',
+} as const;
+
+export interface UsagePeriodSummary {
+  id: string;
+  period_label: string;
+  period_start: string;
+  period_end: string;
+  voice_minutes: number;
+  sms_count: number;
+  booking_count: number;
+  estimated_cost: number;
+}
+
+export interface BillingOverview {
+  plan_tier: BillingPlanTier;
+  billing_status: BillingStatus;
+  monthly_minute_cap: number;
+  enforce_minute_cap: boolean;
+  cap_reached: boolean;
+  voice_minutes_used: number;
+  minutes_remaining: number;
+  overage_rate_per_minute: number;
+  current_period_label: string;
+  estimated_cost: number;
+  stripe_configured: boolean;
+  stripe_connected: boolean;
+  can_manage_billing: boolean;
+  history: UsagePeriodSummary[];
+}
+
+export interface UpdateBillingLimitsInput {
+  /**
+     * @minimum 10
+     * @maximum 50000
+     */
+  monthly_minute_cap?: number;
+  enforce_minute_cap?: boolean;
+}
+
+export interface CreateCheckoutInput {
+  plan_tier: BillingPlanTier;
+}
+
+export interface StripeSessionUrl {
+  url: string;
+}
 
 export type BusinessSettingsUpdateMarket = typeof BusinessSettingsUpdateMarket[keyof typeof BusinessSettingsUpdateMarket];
 
@@ -458,12 +653,19 @@ export const BusinessSettingsUpdateMarket = {
 } as const;
 
 export interface BusinessSettingsUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name?: string;
   market?: BusinessSettingsUpdateMarket;
   timezone?: string;
   transfer_number?: string;
   project_name?: string;
   approved_faq?: string;
   qualification_questions?: string[];
+  /** @maxLength 2000 */
+  escalation_rules?: string;
   recording_disclosure?: boolean;
   ai_disclosure?: boolean;
   quiet_hours?: string;
@@ -488,6 +690,38 @@ export interface BusinessSettingsUpdate {
      * @nullable
      */
   pricing_policy?: string | null;
+  /** @maxLength 40 */
+  phone_number?: string;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  outbound_from_number?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  retell_agent_id?: string | null;
+  /**
+     * @maxLength 256
+     * @nullable
+     */
+  retell_api_key?: string | null;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  cal_event_type_id?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  cal_booking_url?: string | null;
+  /**
+     * @maxLength 256
+     * @nullable
+     */
+  cal_api_key?: string | null;
 }
 
 export interface WeeklyReport {
@@ -520,10 +754,26 @@ export type NotFoundResponse = Error;
 export type GetActivityParams = {
 /**
  * @minimum 1
- * @maximum 20
+ * @maximum 50
  */
 limit?: number;
+type?: GetActivityType;
+unresolved?: boolean;
 };
+
+export type GetActivityType = typeof GetActivityType[keyof typeof GetActivityType];
+
+
+export const GetActivityType = {
+  lead: 'lead',
+  call: 'call',
+  booking: 'booking',
+  alert: 'alert',
+  import: 'import',
+  intake: 'intake',
+  message: 'message',
+  policy: 'policy',
+} as const;
 
 export type GetLeadsParams = {
 search?: string;

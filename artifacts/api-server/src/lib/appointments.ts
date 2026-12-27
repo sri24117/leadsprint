@@ -14,6 +14,8 @@ import {
   ProviderRequestError,
 } from "./providers";
 import { recordBooking } from "./usage";
+import { decryptCredential } from "./secrets";
+import { dispatchBusinessWebhooks } from "./outboundWebhooks";
 
 function id(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -32,9 +34,21 @@ export function __resetAppointmentsDb(): void {
   db = defaultDb;
 }
 
-export function hasCalConfig(): boolean {
+type CalBusinessSubset = {
+  calEventTypeId?: string | null;
+  calApiKeyEncrypted?: string | null;
+};
+
+export function resolveCalTenant(business?: CalBusinessSubset) {
+  const apiKey = decryptCredential(business?.calApiKeyEncrypted);
+  const eventTypeId = business?.calEventTypeId?.trim() || undefined;
+  return { apiKey, eventTypeId };
+}
+
+export function hasCalConfig(business?: CalBusinessSubset): boolean {
   const config = providerConfig().calcom;
-  return Boolean(config.apiKey && config.eventTypeId);
+  const tenant = resolveCalTenant(business);
+  return Boolean((tenant.apiKey || config.apiKey) && (tenant.eventTypeId || config.eventTypeId));
 }
 
 /**
@@ -89,12 +103,18 @@ export class AvailabilityError extends Error {
 export async function getAvailabilityForBusiness(businessId: string, date: string) {
   const [business] = await db.select().from(businessesTable).where(eq(businessesTable.id, businessId));
   const timezone = business?.timezone ?? "UTC";
-  if (hasCalConfig()) {
+  const calTenant = resolveCalTenant(business);
+  if (hasCalConfig(business)) {
     const start = new Date(`${date}T00:00:00Z`);
     const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
     try {
       const slots = normalizedCalSlots(
-        await getCalAvailability({ start: start.toISOString(), end: end.toISOString(), timeZone: timezone }),
+        await getCalAvailability({
+          start: start.toISOString(),
+          end: end.toISOString(),
+          timeZone: timezone,
+          tenant: calTenant,
+        }),
         timezone,
       );
       if (!slots.length) throw new AvailabilityError("Cal.com returned no usable availability", 502);
@@ -156,7 +176,8 @@ export async function bookAppointmentForLead(input: {
   const appointmentId = id("appointment");
   let externalId = `cal_${appointmentId}`;
 
-  if (!hasCalConfig() && !simulatedAvailabilityAllowed()) {
+  const calTenant = resolveCalTenant(business);
+  if (!hasCalConfig(business) && !simulatedAvailabilityAllowed()) {
     // Never write an appointment row the real calendar knows nothing
     // about. An unbookable workspace must fail loudly so the agent falls
     // back to a transfer or a message instead of fabricating a
@@ -167,13 +188,14 @@ export async function bookAppointmentForLead(input: {
     );
   }
 
-  if (hasCalConfig()) {
+  if (hasCalConfig(business)) {
     try {
       const booking = await createCalBooking({
         start: slotStart.toISOString(),
         timeZone: business?.timezone ?? "UTC",
         attendee: { name: lead.contact.name, email: lead.contact.email ?? `${lead.contact.id}@lead.local`, phoneNumber: lead.contact.phone },
         metadata: { business_id: businessId, lead_id: leadId },
+        tenant: calTenant,
       });
       externalId = booking.bookingId;
     } catch (error) {
@@ -209,6 +231,24 @@ export async function bookAppointmentForLead(input: {
   // the old lookup grabbed whichever row the database returned first,
   // which stopped being well-defined once periods became monthly.
   await recordBooking(db, businessId);
+
+  void dispatchBusinessWebhooks({
+    db,
+    businessId,
+    eventType: "appointment.booked",
+    payload: {
+      appointment_id: created.id,
+      lead_id: leadId,
+      contact_id: lead.contact.id,
+      contact_name: lead.contact.name,
+      contact_phone: lead.contact.phone,
+      start_time: slotStart.toISOString(),
+      end_time: slotEnd.toISOString(),
+      timezone: business?.timezone ?? "UTC",
+      external_id: externalId,
+      source,
+    },
+  });
 
   return created;
 }

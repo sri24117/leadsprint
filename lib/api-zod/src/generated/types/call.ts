@@ -22,6 +22,10 @@ export interface Call {
   duration_seconds: number | null;
   summary: string;
   outcome: string;
+  /** @nullable */
+  transcript: string | null;
+  /** @nullable */
+  recording_url: string | null;
   transferred: boolean;
   booked: boolean;
   /** @nullable */

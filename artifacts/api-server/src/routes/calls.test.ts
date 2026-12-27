@@ -157,6 +157,7 @@ describe("POST /api/calls/start", () => {
   it("refuses to dial a workspace that is not fully configured", async () => {
     await seedLead();
     // Half-configured deployment: the setup gate runs before any work.
+    delete process.env.CALCOM_API_KEY;
     delete process.env.CALCOM_EVENT_TYPE_ID;
     const res = await callLead();
     expect(res.status).toBe(409);

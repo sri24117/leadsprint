@@ -16,10 +16,21 @@ export type BusinessSettings = Business & ({
   /** @nullable */
   cal_event_type_id: string | null;
   /** @nullable */
+  cal_booking_url: string | null;
+  cal_api_key_configured: boolean;
+  /** @nullable */
   retell_agent_id: string | null;
+  /** @nullable */
+  outbound_from_number: string | null;
+  retell_api_key_configured: boolean;
   /** @nullable */
   notify_email: string | null;
   service_area_zips: string[];
   /** @nullable */
   pricing_policy: string | null;
+  intake_webhook_secret_configured: boolean;
+  /** @nullable */
+  intake_webhook_secret_hint: string | null;
+  /** @nullable */
+  intake_webhook_secret_updated_at: string | null;
 });

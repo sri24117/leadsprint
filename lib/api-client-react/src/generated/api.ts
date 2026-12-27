@@ -25,14 +25,19 @@ import type {
   AppointmentInput,
   AuthSession,
   AvailabilityInput,
+  BillingOverview,
   BusinessSettings,
   BusinessSettingsUpdate,
   Call,
+  ConsentAuditReport,
+  CreateCheckoutInput,
   GetActivityParams,
   GetCallsParams,
   GetLeadsParams,
   HealthStatus,
   ImportResult,
+  IntakeSecretRotation,
+  InviteTeamMemberInput,
   Lead,
   LeadImportInput,
   LeadUpdate,
@@ -41,8 +46,14 @@ import type {
   ReadinessStatus,
   Slot,
   StartCallInput,
+  StripeSessionUrl,
   SuppressionInput,
+  TeamInvitation,
+  TeamMember,
+  TeamOverview,
   Today,
+  UpdateBillingLimitsInput,
+  UpdateTeamMemberRoleInput,
   Usage,
   WeeklyReport
 } from './api.schemas';
@@ -537,6 +548,148 @@ export function useGetActivity<TData = Awaited<ReturnType<typeof getActivity>>, 
 
 
 
+
+export const getResolveActivityUrl = (id: string,) => {
+
+
+
+
+  return `/api/activity/${id}/resolve`
+}
+
+/**
+ * @summary Mark a message or activity item as resolved
+ */
+export const resolveActivity = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Activity> => {
+
+  return customFetch<Activity>(getResolveActivityUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResolveActivityMutationOptions = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveActivity>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveActivity>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['resolveActivity'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveActivity>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  resolveActivity(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveActivityMutationResult = NonNullable<Awaited<ReturnType<typeof resolveActivity>>>
+
+    export type ResolveActivityMutationError = ErrorType<NotFoundResponse>
+
+    /**
+ * @summary Mark a message or activity item as resolved
+ */
+export const useResolveActivity = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveActivity>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolveActivity>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getResolveActivityMutationOptions(options));
+    }
+
+export const getReopenActivityUrl = (id: string,) => {
+
+
+
+
+  return `/api/activity/${id}/reopen`
+}
+
+/**
+ * @summary Reopen a resolved message or activity item
+ */
+export const reopenActivity = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Activity> => {
+
+  return customFetch<Activity>(getReopenActivityUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReopenActivityMutationOptions = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenActivity>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reopenActivity>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['reopenActivity'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reopenActivity>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  reopenActivity(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReopenActivityMutationResult = NonNullable<Awaited<ReturnType<typeof reopenActivity>>>
+
+    export type ReopenActivityMutationError = ErrorType<NotFoundResponse>
+
+    /**
+ * @summary Reopen a resolved message or activity item
+ */
+export const useReopenActivity = <TError = ErrorType<NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reopenActivity>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reopenActivity>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getReopenActivityMutationOptions(options));
+    }
 
 export const getGetLeadsUrl = (params?: GetLeadsParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -1662,6 +1815,806 @@ export const useUpdateBusinessSettings = <TError = ErrorType<unknown>,
       return useMutation(getUpdateBusinessSettingsMutationOptions(options));
     }
 
+export const getRotateIntakeWebhookSecretUrl = () => {
+
+
+
+
+  return `/api/business-settings/intake-secret/rotate`
+}
+
+/**
+ * @summary Generate or rotate this workspace's dedicated lead intake webhook secret
+ */
+export const rotateIntakeWebhookSecret = async ( options?: Parameters<typeof customFetch>[1]): Promise<IntakeSecretRotation> => {
+
+  return customFetch<IntakeSecretRotation>(getRotateIntakeWebhookSecretUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRotateIntakeWebhookSecretMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rotateIntakeWebhookSecret>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rotateIntakeWebhookSecret>>, TError,void, TContext> => {
+
+const mutationKey = ['rotateIntakeWebhookSecret'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rotateIntakeWebhookSecret>>, void> = () => {
+
+
+          return  rotateIntakeWebhookSecret(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RotateIntakeWebhookSecretMutationResult = NonNullable<Awaited<ReturnType<typeof rotateIntakeWebhookSecret>>>
+
+    export type RotateIntakeWebhookSecretMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Generate or rotate this workspace's dedicated lead intake webhook secret
+ */
+export const useRotateIntakeWebhookSecret = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rotateIntakeWebhookSecret>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof rotateIntakeWebhookSecret>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRotateIntakeWebhookSecretMutationOptions(options));
+    }
+
+export const getGetConsentAuditUrl = () => {
+
+
+
+
+  return `/api/contacts/consent-audit`
+}
+
+/**
+ * @summary Exportable TCPA consent audit log for all contacts in this workspace
+ */
+export const getConsentAudit = async ( options?: Parameters<typeof customFetch>[1]): Promise<ConsentAuditReport> => {
+
+  return customFetch<ConsentAuditReport>(getGetConsentAuditUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetConsentAuditQueryKey = () => {
+    return [
+    `/api/contacts/consent-audit`
+    ] as const;
+    }
+
+
+export const getGetConsentAuditQueryOptions = <TData = Awaited<ReturnType<typeof getConsentAudit>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConsentAudit>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetConsentAuditQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getConsentAudit>>> = ({ signal }) => getConsentAudit({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getConsentAudit>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetConsentAuditQueryResult = NonNullable<Awaited<ReturnType<typeof getConsentAudit>>>
+export type GetConsentAuditQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Exportable TCPA consent audit log for all contacts in this workspace
+ */
+
+export function useGetConsentAudit<TData = Awaited<ReturnType<typeof getConsentAudit>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConsentAudit>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetConsentAuditQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetTeamUrl = () => {
+
+
+
+
+  return `/api/team`
+}
+
+/**
+ * @summary List workspace members and pending invitations
+ */
+export const getTeam = async ( options?: Parameters<typeof customFetch>[1]): Promise<TeamOverview> => {
+
+  return customFetch<TeamOverview>(getGetTeamUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTeamQueryKey = () => {
+    return [
+    `/api/team`
+    ] as const;
+    }
+
+
+export const getGetTeamQueryOptions = <TData = Awaited<ReturnType<typeof getTeam>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTeamQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTeam>>> = ({ signal }) => getTeam({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTeam>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTeamQueryResult = NonNullable<Awaited<ReturnType<typeof getTeam>>>
+export type GetTeamQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List workspace members and pending invitations
+ */
+
+export function useGetTeam<TData = Awaited<ReturnType<typeof getTeam>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTeamQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getInviteTeamMemberUrl = () => {
+
+
+
+
+  return `/api/team/invitations`
+}
+
+/**
+ * @summary Invite a teammate to this workspace with a specific role
+ */
+export const inviteTeamMember = async (inviteTeamMemberInput: InviteTeamMemberInput, options?: Parameters<typeof customFetch>[1]): Promise<TeamInvitation> => {
+
+  return customFetch<TeamInvitation>(getInviteTeamMemberUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(inviteTeamMemberInput)
+  }
+);}
+
+
+
+
+
+export const getInviteTeamMemberMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteTeamMember>>, TError,{data: BodyType<InviteTeamMemberInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof inviteTeamMember>>, TError,{data: BodyType<InviteTeamMemberInput>}, TContext> => {
+
+const mutationKey = ['inviteTeamMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof inviteTeamMember>>, {data: BodyType<InviteTeamMemberInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  inviteTeamMember(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InviteTeamMemberMutationResult = NonNullable<Awaited<ReturnType<typeof inviteTeamMember>>>
+    export type InviteTeamMemberMutationBody = BodyType<InviteTeamMemberInput>
+    export type InviteTeamMemberMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Invite a teammate to this workspace with a specific role
+ */
+export const useInviteTeamMember = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof inviteTeamMember>>, TError,{data: BodyType<InviteTeamMemberInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof inviteTeamMember>>,
+        TError,
+        {data: BodyType<InviteTeamMemberInput>},
+        TContext
+      > => {
+      return useMutation(getInviteTeamMemberMutationOptions(options));
+    }
+
+export const getRevokeTeamInvitationUrl = (id: string,) => {
+
+
+
+
+  return `/api/team/invitations/${id}`
+}
+
+/**
+ * @summary Revoke a pending workspace invitation
+ */
+export const revokeTeamInvitation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRevokeTeamInvitationUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeTeamInvitationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeTeamInvitation>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeTeamInvitation>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['revokeTeamInvitation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeTeamInvitation>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  revokeTeamInvitation(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeTeamInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof revokeTeamInvitation>>>
+
+    export type RevokeTeamInvitationMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Revoke a pending workspace invitation
+ */
+export const useRevokeTeamInvitation = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeTeamInvitation>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeTeamInvitation>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getRevokeTeamInvitationMutationOptions(options));
+    }
+
+export const getUpdateTeamMemberRoleUrl = (id: string,) => {
+
+
+
+
+  return `/api/team/members/${id}`
+}
+
+/**
+ * @summary Update a workspace member's role
+ */
+export const updateTeamMemberRole = async (id: string,
+    updateTeamMemberRoleInput: UpdateTeamMemberRoleInput, options?: Parameters<typeof customFetch>[1]): Promise<TeamMember> => {
+
+  return customFetch<TeamMember>(getUpdateTeamMemberRoleUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateTeamMemberRoleInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateTeamMemberRoleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTeamMemberRole>>, TError,{id: string;data: BodyType<UpdateTeamMemberRoleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTeamMemberRole>>, TError,{id: string;data: BodyType<UpdateTeamMemberRoleInput>}, TContext> => {
+
+const mutationKey = ['updateTeamMemberRole'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTeamMemberRole>>, {id: string;data: BodyType<UpdateTeamMemberRoleInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateTeamMemberRole(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTeamMemberRoleMutationResult = NonNullable<Awaited<ReturnType<typeof updateTeamMemberRole>>>
+    export type UpdateTeamMemberRoleMutationBody = BodyType<UpdateTeamMemberRoleInput>
+    export type UpdateTeamMemberRoleMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a workspace member's role
+ */
+export const useUpdateTeamMemberRole = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTeamMemberRole>>, TError,{id: string;data: BodyType<UpdateTeamMemberRoleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateTeamMemberRole>>,
+        TError,
+        {id: string;data: BodyType<UpdateTeamMemberRoleInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateTeamMemberRoleMutationOptions(options));
+    }
+
+export const getRemoveTeamMemberUrl = (id: string,) => {
+
+
+
+
+  return `/api/team/members/${id}`
+}
+
+/**
+ * @summary Remove a member from this workspace
+ */
+export const removeTeamMember = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRemoveTeamMemberUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveTeamMemberMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeTeamMember>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeTeamMember>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['removeTeamMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeTeamMember>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  removeTeamMember(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveTeamMemberMutationResult = NonNullable<Awaited<ReturnType<typeof removeTeamMember>>>
+
+    export type RemoveTeamMemberMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove a member from this workspace
+ */
+export const useRemoveTeamMember = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeTeamMember>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removeTeamMember>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getRemoveTeamMemberMutationOptions(options));
+    }
+
+export const getGetBillingUrl = () => {
+
+
+
+
+  return `/api/billing`
+}
+
+/**
+ * @summary Get workspace billing plan, minute cap, and monthly usage ledger
+ */
+export const getBilling = async ( options?: Parameters<typeof customFetch>[1]): Promise<BillingOverview> => {
+
+  return customFetch<BillingOverview>(getGetBillingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBillingQueryKey = () => {
+    return [
+    `/api/billing`
+    ] as const;
+    }
+
+
+export const getGetBillingQueryOptions = <TData = Awaited<ReturnType<typeof getBilling>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBilling>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBillingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBilling>>> = ({ signal }) => getBilling({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBilling>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBillingQueryResult = NonNullable<Awaited<ReturnType<typeof getBilling>>>
+export type GetBillingQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get workspace billing plan, minute cap, and monthly usage ledger
+ */
+
+export function useGetBilling<TData = Awaited<ReturnType<typeof getBilling>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBilling>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBillingQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateBillingLimitsUrl = () => {
+
+
+
+
+  return `/api/billing/limits`
+}
+
+/**
+ * @summary Update monthly voice minute cap and hard-stop enforcement
+ */
+export const updateBillingLimits = async (updateBillingLimitsInput: UpdateBillingLimitsInput, options?: Parameters<typeof customFetch>[1]): Promise<BillingOverview> => {
+
+  return customFetch<BillingOverview>(getUpdateBillingLimitsUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateBillingLimitsInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateBillingLimitsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBillingLimits>>, TError,{data: BodyType<UpdateBillingLimitsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBillingLimits>>, TError,{data: BodyType<UpdateBillingLimitsInput>}, TContext> => {
+
+const mutationKey = ['updateBillingLimits'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBillingLimits>>, {data: BodyType<UpdateBillingLimitsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateBillingLimits(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBillingLimitsMutationResult = NonNullable<Awaited<ReturnType<typeof updateBillingLimits>>>
+    export type UpdateBillingLimitsMutationBody = BodyType<UpdateBillingLimitsInput>
+    export type UpdateBillingLimitsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update monthly voice minute cap and hard-stop enforcement
+ */
+export const useUpdateBillingLimits = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBillingLimits>>, TError,{data: BodyType<UpdateBillingLimitsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateBillingLimits>>,
+        TError,
+        {data: BodyType<UpdateBillingLimitsInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateBillingLimitsMutationOptions(options));
+    }
+
+export const getCreateBillingCheckoutUrl = () => {
+
+
+
+
+  return `/api/billing/checkout`
+}
+
+/**
+ * @summary Create a Stripe Checkout session for a subscription plan
+ */
+export const createBillingCheckout = async (createCheckoutInput: CreateCheckoutInput, options?: Parameters<typeof customFetch>[1]): Promise<StripeSessionUrl> => {
+
+  return customFetch<StripeSessionUrl>(getCreateBillingCheckoutUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createCheckoutInput)
+  }
+);}
+
+
+
+
+
+export const getCreateBillingCheckoutMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingCheckout>>, TError,{data: BodyType<CreateCheckoutInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBillingCheckout>>, TError,{data: BodyType<CreateCheckoutInput>}, TContext> => {
+
+const mutationKey = ['createBillingCheckout'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBillingCheckout>>, {data: BodyType<CreateCheckoutInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createBillingCheckout(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBillingCheckoutMutationResult = NonNullable<Awaited<ReturnType<typeof createBillingCheckout>>>
+    export type CreateBillingCheckoutMutationBody = BodyType<CreateCheckoutInput>
+    export type CreateBillingCheckoutMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a Stripe Checkout session for a subscription plan
+ */
+export const useCreateBillingCheckout = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingCheckout>>, TError,{data: BodyType<CreateCheckoutInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createBillingCheckout>>,
+        TError,
+        {data: BodyType<CreateCheckoutInput>},
+        TContext
+      > => {
+      return useMutation(getCreateBillingCheckoutMutationOptions(options));
+    }
+
+export const getCreateBillingPortalUrl = () => {
+
+
+
+
+  return `/api/billing/portal`
+}
+
+/**
+ * @summary Create a Stripe Customer Portal session
+ */
+export const createBillingPortal = async ( options?: Parameters<typeof customFetch>[1]): Promise<StripeSessionUrl> => {
+
+  return customFetch<StripeSessionUrl>(getCreateBillingPortalUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateBillingPortalMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingPortal>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createBillingPortal>>, TError,void, TContext> => {
+
+const mutationKey = ['createBillingPortal'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createBillingPortal>>, void> = () => {
+
+
+          return  createBillingPortal(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateBillingPortalMutationResult = NonNullable<Awaited<ReturnType<typeof createBillingPortal>>>
+
+    export type CreateBillingPortalMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a Stripe Customer Portal session
+ */
+export const useCreateBillingPortal = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createBillingPortal>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createBillingPortal>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateBillingPortalMutationOptions(options));
+    }
+
 export const getGetWeeklyReportUrl = () => {
 
 
@@ -2098,5 +3051,76 @@ export const useReceiveCalcomEvent = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getReceiveCalcomEventMutationOptions(options));
+    }
+
+export const getReceiveStripeWebhookUrl = () => {
+
+
+
+
+  return `/api/webhooks/stripe`
+}
+
+/**
+ * @summary Receive a signed Stripe billing webhook event
+ */
+export const receiveStripeWebhook = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getReceiveStripeWebhookUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReceiveStripeWebhookMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveStripeWebhook>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof receiveStripeWebhook>>, TError,void, TContext> => {
+
+const mutationKey = ['receiveStripeWebhook'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof receiveStripeWebhook>>, void> = () => {
+
+
+          return  receiveStripeWebhook(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReceiveStripeWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof receiveStripeWebhook>>>
+
+    export type ReceiveStripeWebhookMutationError = ErrorType<void>
+
+    /**
+ * @summary Receive a signed Stripe billing webhook event
+ */
+export const useReceiveStripeWebhook = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveStripeWebhook>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof receiveStripeWebhook>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getReceiveStripeWebhookMutationOptions(options));
     }
 

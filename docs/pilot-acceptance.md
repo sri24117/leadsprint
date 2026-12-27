@@ -16,21 +16,21 @@ Four terminals (or the Arena process tools).
 
 ```bash
 # 1. Local Postgres (embedded PGlite behind a real TCP wire socket, no Docker)
-pnpm --filter @workspace/scripts run dev-postgres
+npm run dev --workspace=@workspace/scripts-postgres
 # -> postgres://postgres:postgres@127.0.0.1:5433/postgres
 
 # 2. Apply the schema (the API also does this on boot; the app owns its
 #    migrations. Never `drizzle-kit push` a deployed database — it bypasses
 #    the journal and blocks every future migration.)
 DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5433/postgres" \
-  pnpm --filter @workspace/db run migrate
+  npm run migrate --workspace=@workspace/db
 
 # 3. Provider stub, stands in for Retell + Cal.com so nothing dials a real phone
 node scripts/src/provider-stub.mjs
 
 # 4. Build, then run the API with the SPA attached
-PORT=5000 BASE_PATH=/ pnpm --filter @workspace/leadsprint run build
-pnpm --filter @workspace/api-server run build
+PORT=5000 BASE_PATH=/ npm run build --workspace=@workspace/leadsprint
+npm run build --workspace=@workspace/api-server
 
 DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5433/postgres" \
 DATABASE_POOL_MAX=1 \
@@ -210,13 +210,13 @@ action in the call drawer.
 ## 4. Regression suite
 
 ```bash
-pnpm --filter @workspace/api-server run typecheck   # clean
-pnpm --filter @workspace/api-server run test        # 131 tests
-pnpm --filter @workspace/leadsprint run typecheck   # clean
-pnpm --filter @workspace/leadsprint run test        # 12 tests
+npm run typecheck --workspace=@workspace/api-server   # clean
+npm run test --workspace=@workspace/api-server        # 131 tests
+npm run typecheck --workspace=@workspace/leadsprint   # clean
+npm run test --workspace=@workspace/leadsprint        # 12 tests
 ```
 
-Repo-wide `pnpm run typecheck` is green again — the pre-existing
+Repo-wide `npm run typecheck` is green again — the pre-existing
 `artifacts/mockup-sandbox/vite.config.ts` error that used to make CI's
 typecheck gate vacuous was fixed in the Days 1–8 merge, so a green run now
 actually means something. Per-package checks remain the fast inner loop.

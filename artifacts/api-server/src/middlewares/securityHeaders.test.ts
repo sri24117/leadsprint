@@ -4,7 +4,7 @@
  * No Content-Security-Policy on purpose: the console loads Clerk's hosted
  * scripts and Tailwind's runtime styles, and a policy that has never been
  * exercised against a real Clerk sign-in would lock operators out of
- * production. See docs/coolify-deploy.md ("Security headers").
+ * production. See docs/deploy-coolify.md ("Security headers").
  */
 
 import request from "supertest";

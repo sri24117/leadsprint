@@ -2,14 +2,11 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { describeDbConnectionError, runMigrations } from "@workspace/db";
 import { globalScheduler } from "./lib/scheduler";
+import { ensureDemoSeedIfEnabled } from "./routes/leadsprint";
+import { checkProductionConfig } from "./lib/productionConfig";
+import { startInternalCron } from "./lib/internalCron";
 
-const rawPort = process.env["PORT"];
-
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
-}
+const rawPort = process.env["PORT"] ?? "3000";
 
 const port = Number(rawPort);
 
@@ -18,10 +15,19 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 async function start() {
+  const config = checkProductionConfig();
+  for (const warning of config.warnings) logger.warn(warning);
+  if (config.errors.length) {
+    for (const error of config.errors) logger.error(error);
+    logger.error("Refusing to start: fix the production settings above (see docs/deploy-coolify.md).");
+    process.exit(1);
+  }
+
   try {
     logger.info("Verifying database schema and running migrations...");
     await runMigrations();
     logger.info("Database schema up to date");
+    await ensureDemoSeedIfEnabled();
   } catch (err) {
     // Boot used to log this and carry on listening, which meant a bad
     // DATABASE_URL produced a container that reported healthy (GET
@@ -39,7 +45,8 @@ async function start() {
     process.exit(1);
   }
 
-  const server = app.listen(port, (err) => {
+  let stopCron: () => void = () => {};
+  const server = app.listen(port, "0.0.0.0", (err) => {
     if (err) {
       logger.error({ err }, "Error listening on port");
       process.exit(1);
@@ -52,6 +59,7 @@ async function start() {
     // single-container deployments (demo, Coolify pilot). For multi-instance
     // production, keep this disabled and use an external scheduler instead.
     globalScheduler.start();
+    stopCron = startInternalCron(port);
   });
 
   // Graceful shutdown — wait for any in-flight scheduler tick to finish
@@ -59,6 +67,7 @@ async function start() {
   // interrupted mid-way (Retell accepted but DB not yet updated).
   const gracefulShutdown = async (signal: string) => {
     logger.info({ signal }, "Shutdown signal received; stopping server...");
+    stopCron();
     await globalScheduler.stop();
     server.close(() => {
       logger.info("HTTP server closed; process exiting cleanly");

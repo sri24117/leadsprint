@@ -171,7 +171,11 @@ describe("GET /api/today", () => {
     });
 
     const now = new Date();
-    const todayStart = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+    // Midday in New York on New York's current date (12:00 EST / 13:00 EDT),
+    // so the appointment is "today" whatever time the suite runs. "now + 2h"
+    // crossed midnight when the suite ran late in the New York evening.
+    const nyDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
+    const todayStart = new Date(`${nyDate}T17:00:00Z`);
     const nextMonth = new Date(now.getTime() + 30 * DAY_MS);
 
     await db.insert(appointmentsTable).values([

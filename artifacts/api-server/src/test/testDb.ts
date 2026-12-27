@@ -38,6 +38,21 @@ CREATE TABLE businesses (
   notify_email text,
   service_area_zips jsonb NOT NULL DEFAULT '[]'::jsonb,
   pricing_policy text,
+  intake_webhook_secret text,
+  intake_webhook_secret_hash text,
+  intake_webhook_secret_hint text,
+  intake_webhook_secret_updated_at timestamptz,
+  outbound_from_number text,
+  cal_booking_url text,
+  retell_api_key_encrypted text,
+  cal_api_key_encrypted text,
+  clerk_org_id text,
+  plan_tier text NOT NULL DEFAULT 'pilot',
+  monthly_minute_cap integer NOT NULL DEFAULT 300,
+  enforce_minute_cap boolean NOT NULL DEFAULT true,
+  billing_status text NOT NULL DEFAULT 'active',
+  stripe_customer_id text,
+  stripe_subscription_id text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -49,6 +64,17 @@ CREATE TABLE users (
   role text NOT NULL DEFAULT 'owner',
   last_login_at timestamptz
 );
+CREATE TABLE workspace_invitations (
+  id text PRIMARY KEY,
+  business_id text NOT NULL REFERENCES businesses(id),
+  email text NOT NULL,
+  role text NOT NULL DEFAULT 'operator',
+  invited_by text NOT NULL,
+  status text NOT NULL DEFAULT 'pending',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  accepted_at timestamptz
+);
+CREATE UNIQUE INDEX workspace_invitations_business_email_unique ON workspace_invitations (business_id, email);
 CREATE TABLE contacts (
   id text PRIMARY KEY,
   business_id text NOT NULL REFERENCES businesses(id),
@@ -100,6 +126,8 @@ CREATE TABLE calls (
   duration_seconds integer,
   summary text NOT NULL DEFAULT 'Call queued for the approved qualification script.',
   outcome text NOT NULL DEFAULT 'Queued',
+  transcript text,
+  recording_url text,
   transferred boolean NOT NULL DEFAULT false,
   booked boolean NOT NULL DEFAULT false,
   error_state text,
@@ -128,6 +156,8 @@ CREATE TABLE activities (
   type text NOT NULL,
   title text NOT NULL,
   detail text NOT NULL,
+  resolved_at timestamptz,
+  resolved_by text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE usage (
@@ -171,6 +201,55 @@ CREATE TABLE provider_events (
   processed_at timestamptz
 );
 CREATE UNIQUE INDEX provider_events_provider_external_unique ON provider_events (business_id, provider, external_event_id);
+CREATE TABLE business_memberships (
+  id text PRIMARY KEY,
+  user_id text NOT NULL,
+  business_id text NOT NULL REFERENCES businesses(id),
+  role text NOT NULL DEFAULT 'owner',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX business_memberships_user_business_unique ON business_memberships (user_id, business_id);
+CREATE TABLE business_agents (
+  id text PRIMARY KEY,
+  business_id text NOT NULL REFERENCES businesses(id),
+  name text NOT NULL,
+  role_type text NOT NULL DEFAULT 'speed_to_lead',
+  provider text NOT NULL DEFAULT 'retell',
+  external_agent_id text,
+  voice_id text,
+  outbound_from_number text,
+  language text NOT NULL DEFAULT 'en-US',
+  status text NOT NULL DEFAULT 'active',
+  is_default boolean NOT NULL DEFAULT false,
+  routing_sources jsonb NOT NULL DEFAULT '[]'::jsonb,
+  greeting_script text NOT NULL DEFAULT '',
+  system_prompt text NOT NULL DEFAULT '',
+  qualification_questions jsonb NOT NULL DEFAULT '[]'::jsonb,
+  escalation_trigger text NOT NULL DEFAULT 'Transfer to a human specialist when pricing, legal, or urgent safety topics come up.',
+  cal_event_type_id text,
+  max_attempts integer NOT NULL DEFAULT 2,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE business_integrations (
+  id text PRIMARY KEY,
+  business_id text NOT NULL REFERENCES businesses(id),
+  provider_key text NOT NULL,
+  category text NOT NULL,
+  display_name text NOT NULL,
+  direction text NOT NULL DEFAULT 'inbound',
+  status text NOT NULL DEFAULT 'disconnected',
+  webhook_url text,
+  external_account_id text,
+  config_json jsonb NOT NULL DEFAULT '{}'::jsonb,
+  secret_encrypted text,
+  secret_hint text,
+  last_synced_at timestamptz,
+  last_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX business_integrations_business_provider_unique ON business_integrations (business_id, provider_key);
 `;
 
 export async function createTestDb(): Promise<TestDb> {

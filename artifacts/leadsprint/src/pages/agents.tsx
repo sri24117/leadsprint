@@ -1,348 +1,594 @@
-import { useState } from 'react';
-import { Link } from 'wouter';
+import { useState } from "react";
 import {
   Bot,
-  Copy,
-  Filter,
+  CheckCircle2,
+  Loader2,
   Pause,
+  Pencil,
+  Phone,
   Play,
   Plus,
-  RefreshCw,
-  Search,
-  Volume2,
-} from 'lucide-react';
+  Sparkles,
+  Star,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  useAgents,
+  useCreateAgent,
+  useDeleteAgent,
+  useUpdateAgent,
+  type AgentTemplate,
+  type BusinessAgent,
+} from "@/lib/multiBusinessApi";
 import {
   Badge,
   Button,
+  ErrorState,
+  Field,
+  Input,
   PageHeader,
   Section,
   Select,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/common';
+  Skeleton,
+  StatusBadge,
+  TextArea,
+} from "@/components/common";
 
-interface RetellAgentItem {
-  name: string;
-  id: string;
-  channel: string;
-  mapping: string;
+const ROLE_LABELS: Record<BusinessAgent["role_type"], string> = {
+  speed_to_lead: "Speed-to-Lead Qualifier",
+  after_hours_dispatch: "After-Hours Emergency Dispatch",
+  reactivation: "Stale Lead Reactivation",
+  appointment_reminder: "Appointment Reminder",
+  inbound_receptionist: "Inbound Receptionist",
+};
+
+const PROVIDER_LABELS: Record<BusinessAgent["provider"], string> = {
+  retell: "Retell AI",
+  vapi: "Vapi Voice",
+  elevenlabs: "ElevenLabs Agents",
+  bland: "Bland AI",
+  twilio: "Twilio Voice",
+};
+
+function errorMessage(err: unknown, fallback: string): string {
+  const data = (err as { data?: { error?: string } })?.data;
+  if (data?.error) return data.error;
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
 }
 
-interface LocalAgentItem {
-  id: string;
+interface AgentFormState {
+  id: string | null;
+  template_key: string;
   name: string;
-  businessType: string;
-  languages: string[];
-  voice: string;
-  voiceProvider: string;
-  status: 'active' | 'paused' | 'draft';
-  callsToday: number;
-  createdDate: string;
+  role_type: BusinessAgent["role_type"];
+  provider: BusinessAgent["provider"];
+  external_agent_id: string;
+  voice_id: string;
+  outbound_from_number: string;
+  language: string;
+  status: BusinessAgent["status"];
+  is_default: boolean;
+  routing_sources: string;
+  greeting_script: string;
+  system_prompt: string;
+  qualification_questions: string;
+  escalation_trigger: string;
+  cal_event_type_id: string;
+  max_attempts: number;
 }
 
-const INITIAL_RETELL_AGENTS: RetellAgentItem[] = [
-  {
-    name: 'Boomi Solutions Receptionist',
-    id: 'agent_49f28308f661ae06a348071fff',
-    channel: 'voice',
-    mapping: 'Linked to sara (cmvdp8ql00001te0k4o5q8f6d)',
-  },
-  {
-    name: 'Real Estate Qualifier US',
-    id: 'agent_72a19904e220bc01a98092aaa',
-    channel: 'voice',
-    mapping: 'Linked to alex (cmvdp8ql00002te0k4o5q8f6e)',
-  },
-];
-
-const INITIAL_LOCAL_AGENTS: LocalAgentItem[] = [
-  {
-    id: 'cmvdp8ql00001te0k4o5q8f6d',
-    name: 'sara',
-    businessType: 'Sales Agent',
-    languages: ['English'],
-    voice: 'Aura-Asteria',
-    voiceProvider: 'Deepgram (1x)',
-    status: 'active',
-    callsToday: 1,
-    createdDate: '2026-10-18',
-  },
-  {
-    id: 'cmvdp8ql00002te0k4o5q8f6e',
-    name: 'alex',
-    businessType: 'Inbound Receptionist',
-    languages: ['English', 'Spanish'],
-    voice: 'Rachel - Natural Conversational',
-    voiceProvider: 'ElevenLabs (Turbo v2)',
-    status: 'active',
-    callsToday: 3,
-    createdDate: '2026-10-20',
-  },
-  {
-    id: 'cmvdp8ql00003te0k4o5q8f6f',
-    name: 'maya-concierge',
-    businessType: 'Showing Scheduler',
-    languages: ['English'],
-    voice: 'Aura-Orion',
-    voiceProvider: 'Deepgram (1x)',
-    status: 'paused',
-    callsToday: 0,
-    createdDate: '2026-10-22',
-  },
-];
+const EMPTY_FORM: AgentFormState = {
+  id: null,
+  template_key: "",
+  name: "",
+  role_type: "speed_to_lead",
+  provider: "retell",
+  external_agent_id: "",
+  voice_id: "11labs-Adrian",
+  outbound_from_number: "",
+  language: "en-US",
+  status: "active",
+  is_default: false,
+  routing_sources: "meta_lead_ads, website",
+  greeting_script:
+    "Hi {{lead_name}}, this is the AI assistant calling on behalf of {{business_name}}. This call may be recorded.",
+  system_prompt: "",
+  qualification_questions: "",
+  escalation_trigger: "Transfer to a human specialist for pricing, legal, or urgent safety requests.",
+  cal_event_type_id: "",
+  max_attempts: 2,
+};
 
 export default function AgentsPage() {
-  const [search, setSearch] = useState('');
-  const [selectedLanguage, setSelectedLanguage] = useState('all');
-  const [selectedStatus, setSelectedStatus] = useState('all');
-  const [localAgents, setLocalAgents] = useState<LocalAgentItem[]>(INITIAL_LOCAL_AGENTS);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const agentsQuery = useAgents();
+  const createAgent = useCreateAgent();
+  const updateAgent = useUpdateAgent();
+  const deleteAgent = useDeleteAgent();
 
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    setTimeout(() => setIsRefreshing(false), 800);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [form, setForm] = useState<AgentFormState>(EMPTY_FORM);
+  const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  if (agentsQuery.isLoading) {
+    return (
+      <div className="space-y-4">
+        <PageHeader eyebrow="Voice AI" title="AI Agents Studio" />
+        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-72 w-full" />
+      </div>
+    );
+  }
+
+  if (agentsQuery.isError || !agentsQuery.data) {
+    return (
+      <div className="space-y-5">
+        <PageHeader eyebrow="Voice AI" title="AI Agents Studio" />
+        <ErrorState retry={() => agentsQuery.refetch()} />
+      </div>
+    );
+  }
+
+  const { business_name, can_manage, agents, templates } = agentsQuery.data;
+
+  const openFromTemplate = (tpl: AgentTemplate) => {
+    setNotice(null);
+    setForm({
+      id: null,
+      template_key: tpl.template_key,
+      name: tpl.name,
+      role_type: tpl.role_type,
+      provider: tpl.provider,
+      external_agent_id: "",
+      voice_id: tpl.voice_id,
+      outbound_from_number: "",
+      language: tpl.language,
+      status: "active",
+      is_default: agents.length === 0,
+      routing_sources: tpl.routing_sources.join(", "),
+      greeting_script: tpl.greeting_script,
+      system_prompt: tpl.system_prompt,
+      qualification_questions: tpl.qualification_questions.join("\n"),
+      escalation_trigger: tpl.escalation_trigger,
+      cal_event_type_id: "",
+      max_attempts: tpl.max_attempts,
+    });
+    setEditorOpen(true);
   };
 
-  const handleToggleStatus = (id: string) => {
-    setLocalAgents((prev) =>
-      prev.map((agent) =>
-        agent.id === id
-          ? { ...agent, status: agent.status === 'active' ? 'paused' : 'active' }
-          : agent,
-      ),
+  const openEdit = (agent: BusinessAgent) => {
+    setNotice(null);
+    setForm({
+      id: agent.id,
+      template_key: "",
+      name: agent.name,
+      role_type: agent.role_type,
+      provider: agent.provider,
+      external_agent_id: agent.external_agent_id ?? "",
+      voice_id: agent.voice_id ?? "",
+      outbound_from_number: agent.outbound_from_number ?? "",
+      language: agent.language,
+      status: agent.status,
+      is_default: agent.is_default,
+      routing_sources: (agent.routing_sources ?? []).join(", "),
+      greeting_script: agent.greeting_script,
+      system_prompt: agent.system_prompt,
+      qualification_questions: (agent.qualification_questions ?? []).join("\n"),
+      escalation_trigger: agent.escalation_trigger,
+      cal_event_type_id: agent.cal_event_type_id ?? "",
+      max_attempts: agent.max_attempts,
+    });
+    setEditorOpen(true);
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    if (!form.name.trim()) {
+      setNotice({ type: "err", text: "Agent name is required." });
+      return;
+    }
+
+    const payload = {
+      ...(form.template_key ? { template_key: form.template_key } : {}),
+      name: form.name.trim(),
+      role_type: form.role_type,
+      provider: form.provider,
+      external_agent_id: form.external_agent_id.trim() || null,
+      voice_id: form.voice_id.trim() || null,
+      outbound_from_number: form.outbound_from_number.trim() || null,
+      language: form.language.trim() || "en-US",
+      status: form.status,
+      is_default: form.is_default,
+      routing_sources: form.routing_sources
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      greeting_script: form.greeting_script.trim(),
+      system_prompt: form.system_prompt.trim(),
+      qualification_questions: form.qualification_questions
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      escalation_trigger: form.escalation_trigger.trim(),
+      cal_event_type_id: form.cal_event_type_id.trim() || null,
+      max_attempts: Number(form.max_attempts) || 2,
+    };
+
+    if (form.id) {
+      updateAgent.mutate(
+        { id: form.id, data: payload },
+        {
+          onSuccess: (updated) => {
+            setEditorOpen(false);
+            setNotice({ type: "ok", text: `Saved changes to "${updated.name}".` });
+          },
+          onError: (err) => setNotice({ type: "err", text: errorMessage(err, "Could not update agent.") }),
+        },
+      );
+    } else {
+      createAgent.mutate(payload, {
+        onSuccess: (created) => {
+          setEditorOpen(false);
+          setNotice({ type: "ok", text: `Deployed AI agent "${created.name}" for ${business_name}.` });
+        },
+        onError: (err) => setNotice({ type: "err", text: errorMessage(err, "Could not create agent.") }),
+      });
+    }
+  };
+
+  const toggleStatus = (agent: BusinessAgent) => {
+    const nextStatus = agent.status === "active" ? "paused" : "active";
+    updateAgent.mutate(
+      { id: agent.id, data: { status: nextStatus } },
+      {
+        onSuccess: () =>
+          setNotice({
+            type: "ok",
+            text: `${agent.name} is now ${nextStatus}.`,
+          }),
+        onError: (err) => setNotice({ type: "err", text: errorMessage(err, "Could not update agent status.") }),
+      },
     );
   };
 
-  const handleCopy = (id: string) => {
-    navigator.clipboard.writeText(id);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  const makeDefault = (agent: BusinessAgent) => {
+    updateAgent.mutate(
+      { id: agent.id, data: { is_default: true } },
+      {
+        onSuccess: () =>
+          setNotice({
+            type: "ok",
+            text: `${agent.name} is now the default outbound agent for ${business_name}.`,
+          }),
+        onError: (err) => setNotice({ type: "err", text: errorMessage(err, "Could not set default agent.") }),
+      },
+    );
   };
 
-  const filteredAgents = localAgents.filter((agent) => {
-    const matchesSearch =
-      agent.name.toLowerCase().includes(search.toLowerCase()) ||
-      agent.businessType.toLowerCase().includes(search.toLowerCase()) ||
-      agent.voice.toLowerCase().includes(search.toLowerCase()) ||
-      agent.id.toLowerCase().includes(search.toLowerCase());
-    const matchesLang = selectedLanguage === 'all' || agent.languages.includes(selectedLanguage);
-    const matchesStatus = selectedStatus === 'all' || agent.status === selectedStatus;
-    return matchesSearch && matchesLang && matchesStatus;
-  });
+  const handleDelete = (agent: BusinessAgent) => {
+    deleteAgent.mutate(agent.id, {
+      onSuccess: () => setNotice({ type: "ok", text: `Removed agent "${agent.name}".` }),
+      onError: (err) => setNotice({ type: "err", text: errorMessage(err, "Could not remove agent.") }),
+    });
+  };
+
+  const isSaving = createAgent.isPending || updateAgent.isPending;
 
   return (
     <div className="animate-rise-in space-y-6">
       <PageHeader
-        eyebrow="Console"
-        title="AI Agents"
-        description="Configure, duplicate, pause, or deploy conversational agents across standard business profiles."
+        eyebrow={business_name}
+        title="AI Agents Studio"
+        description="Deploy specialized voice AI agents per business — route Meta Ads, Google LSA, after-hours emergencies, or CRM reactivations to dedicated scripts, voices, and caller IDs."
         action={
-          <Link
-            href="/workspace/agent-builder"
-            className="inline-flex items-center gap-2 rounded-md bg-[hsl(var(--primary))] px-3.5 py-2 text-sm font-bold text-[hsl(var(--primary-foreground))] hover:bg-[hsl(var(--primary))/90]"
-            data-testid="button-open-builder"
-          >
-            <Plus size={15} />
-            Agent builder
-          </Link>
+          can_manage ? (
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                setForm({ ...EMPTY_FORM, is_default: agents.length === 0 });
+                setEditorOpen(true);
+              }}
+              data-testid="button-create-agent"
+            >
+              <Plus size={15} /> New custom agent
+            </Button>
+          ) : undefined
         }
       />
 
-      <Section>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h3 className="font-bold text-[hsl(var(--foreground))]">Existing Retell AI Agents</h3>
-            <p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">
-              Read-only list from the configured Retell account. Linking changes only the local application mapping and requires an organization owner or administrator.
-            </p>
-          </div>
-          <Button
-            onClick={handleRefresh}
-            data-testid="button-refresh-retell"
-            className="px-3 py-2 text-sm"
-          >
-            {isRefreshing ? <RefreshCw size={13} className="animate-spin" /> : <RefreshCw size={13} />}
-            <span>Refresh</span>
-          </Button>
+      {notice && (
+        <div
+          role={notice.type === "err" ? "alert" : "status"}
+          className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium ${
+            notice.type === "err"
+              ? "border-[hsl(var(--destructive))/0.4] bg-[hsl(var(--destructive))/0.08] text-[hsl(var(--destructive))]"
+              : "border-[#23875b]/35 bg-[#23875b]/10 text-[#23875b]"
+          }`}
+        >
+          <CheckCircle2 size={15} className="shrink-0" />
+          <span>{notice.text}</span>
         </div>
+      )}
 
-        <div className="mt-4">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[30%]">Retell agent</TableHead>
-                <TableHead className="w-[30%]">Retell agent ID</TableHead>
-                <TableHead className="w-[15%]">Channel</TableHead>
-                <TableHead>Application mapping</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {INITIAL_RETELL_AGENTS.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell className="w-[30%]">
-                    <p className="font-semibold text-[hsl(var(--foreground))]">{item.name}</p>
-                  </TableCell>
-                  <TableCell className="w-[30%]">
-                    <p className="font-mono text-xs text-[hsl(var(--muted-foreground))]">{item.id}</p>
-                  </TableCell>
-                  <TableCell className="w-[15%]">
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.4] px-2.5 py-1 text-xs text-[hsl(var(--muted-foreground))]">
-                      <Volume2 size={12} />
-                      {item.channel}
+      {editorOpen && (
+        <Section
+          title={form.id ? `Edit agent — ${form.name}` : "Configure AI agent"}
+          description="Agents bound to Retell AI automatically route outbound calls matching their lead sources (or act as the default business agent)."
+          action={
+            <Button type="button" size="sm" variant="quiet" onClick={() => setEditorOpen(false)}>
+              <X size={14} /> Close
+            </Button>
+          }
+        >
+          <form onSubmit={handleSave} className="mt-4 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Agent name" required>
+                <Input
+                  value={form.name}
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                  placeholder="e.g. 60-Second HVAC Dispatch Agent"
+                  data-testid="input-agent-name"
+                />
+              </Field>
+              <Field label="Agent role">
+                <Select
+                  value={form.role_type}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, role_type: e.target.value as BusinessAgent["role_type"] }))
+                  }
+                >
+                  {Object.entries(ROLE_LABELS).map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Voice AI provider">
+                <Select
+                  value={form.provider}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, provider: e.target.value as BusinessAgent["provider"] }))
+                  }
+                >
+                  {Object.entries(PROVIDER_LABELS).map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Provider Agent / Assistant ID">
+                <Input
+                  value={form.external_agent_id}
+                  onChange={(e) => setForm((f) => ({ ...f, external_agent_id: e.target.value }))}
+                  placeholder="agent_live_123..."
+                />
+              </Field>
+              <Field label="Outbound Caller ID (E.164)">
+                <Input
+                  value={form.outbound_from_number}
+                  onChange={(e) => setForm((f) => ({ ...f, outbound_from_number: e.target.value }))}
+                  placeholder="+15125550148"
+                />
+              </Field>
+              <Field label="Voice profile ID">
+                <Input
+                  value={form.voice_id}
+                  onChange={(e) => setForm((f) => ({ ...f, voice_id: e.target.value }))}
+                  placeholder="11labs-Maya"
+                />
+              </Field>
+              <Field label="Lead-source routing tags (comma-separated)">
+                <Input
+                  value={form.routing_sources}
+                  onChange={(e) => setForm((f) => ({ ...f, routing_sources: e.target.value }))}
+                  placeholder="google_lsa, meta_lead_ads, servicetitan"
+                />
+              </Field>
+              <Field label="Cal.com Event Type ID (optional override)">
+                <Input
+                  value={form.cal_event_type_id}
+                  onChange={(e) => setForm((f) => ({ ...f, cal_event_type_id: e.target.value }))}
+                  placeholder="123456"
+                />
+              </Field>
+              <Field label="Max call attempts">
+                <Input
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={form.max_attempts}
+                  onChange={(e) => setForm((f) => ({ ...f, max_attempts: Number(e.target.value) || 2 }))}
+                />
+              </Field>
+            </div>
+
+            <Field label="Opening greeting & disclosure script">
+              <TextArea
+                rows={2}
+                value={form.greeting_script}
+                onChange={(e) => setForm((f) => ({ ...f, greeting_script: e.target.value }))}
+              />
+            </Field>
+            <Field label="System instructions & guardrails">
+              <TextArea
+                rows={3}
+                value={form.system_prompt}
+                onChange={(e) => setForm((f) => ({ ...f, system_prompt: e.target.value }))}
+              />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Qualification questions (one per line)">
+                <TextArea
+                  rows={4}
+                  value={form.qualification_questions}
+                  onChange={(e) => setForm((f) => ({ ...f, qualification_questions: e.target.value }))}
+                />
+              </Field>
+              <Field label="Human escalation trigger">
+                <TextArea
+                  rows={4}
+                  value={form.escalation_trigger}
+                  onChange={(e) => setForm((f) => ({ ...f, escalation_trigger: e.target.value }))}
+                />
+              </Field>
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-semibold text-[hsl(var(--foreground))]">
+              <input
+                type="checkbox"
+                checked={form.is_default}
+                onChange={(e) => setForm((f) => ({ ...f, is_default: e.target.checked }))}
+              />
+              Set as default outbound agent for {business_name}
+            </label>
+
+            <div className="flex justify-end gap-2 border-t border-[hsl(var(--border))] pt-4">
+              <Button type="button" variant="secondary" onClick={() => setEditorOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" disabled={isSaving} data-testid="button-save-agent">
+                {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Bot size={14} />}
+                {form.id ? "Save agent" : "Deploy agent"}
+              </Button>
+            </div>
+          </form>
+        </Section>
+      )}
+
+      <Section
+        title={`Active & configured agents (${agents.length})`}
+        description={`Agents scoped exclusively to ${business_name}. Each agent can carry its own provider ID, caller ID, lead-source routing, and qualification prompt.`}
+      >
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          {agents.map((agent) => (
+            <article
+              key={agent.id}
+              data-testid={`agent-card-${agent.id}`}
+              className="flex flex-col justify-between rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-5"
+            >
+              <div>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-[hsl(var(--foreground))]">
+                        {agent.name}
+                      </h3>
+                      {agent.is_default && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[hsl(var(--primary))/0.12] px-2 py-0.5 text-xs font-bold text-[hsl(var(--primary))]">
+                          <Star size={10} /> Default
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">
+                      {ROLE_LABELS[agent.role_type]} · {PROVIDER_LABELS[agent.provider]}
+                      {agent.voice_id ? ` · ${agent.voice_id}` : ""}
+                    </p>
+                  </div>
+                  <StatusBadge
+                    status={agent.status === "active" ? "success" : "warning"}
+                    label={agent.status === "active" ? "Active" : agent.status}
+                  />
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {(agent.routing_sources ?? []).map((src) => (
+                    <Badge key={src}>{src}</Badge>
+                  ))}
+                  {agent.outbound_from_number && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[hsl(var(--border))] px-2 py-0.5 font-mono text-xs text-[hsl(var(--muted-foreground))]">
+                      <Phone size={10} /> {agent.outbound_from_number}
                     </span>
-                  </TableCell>
-                  <TableCell>
-                    <p className="text-xs font-medium text-[hsl(var(--muted-foreground))]">{item.mapping}</p>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                  )}
+                  {agent.external_agent_id && (
+                    <span className="inline-flex items-center rounded-md border border-[hsl(var(--border))] px-2 py-0.5 font-mono text-xs text-[hsl(var(--muted-foreground))]">
+                      ID: {agent.external_agent_id}
+                    </span>
+                  )}
+                </div>
+
+                {agent.greeting_script && (
+                  <p className="mt-3 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.3] p-3 text-xs leading-5 text-[hsl(var(--foreground))]">
+                    “{agent.greeting_script}”
+                  </p>
+                )}
+
+                {agent.escalation_trigger && (
+                  <p className="mt-2.5 text-xs leading-5 text-[hsl(var(--muted-foreground))]">
+                    <strong className="text-[hsl(var(--foreground))]">Escalation:</strong>{" "}
+                    {agent.escalation_trigger}
+                  </p>
+                )}
+              </div>
+
+              {can_manage && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[hsl(var(--border))] pt-3.5">
+                  <Button type="button" size="sm" variant="secondary" onClick={() => openEdit(agent)}>
+                    <Pencil size={12} /> Configure
+                  </Button>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => toggleStatus(agent)}>
+                    {agent.status === "active" ? <Pause size={12} /> : <Play size={12} />}
+                    {agent.status === "active" ? "Pause" : "Activate"}
+                  </Button>
+                  {!agent.is_default && (
+                    <Button type="button" size="sm" variant="quiet" onClick={() => makeDefault(agent)}>
+                      <Star size={12} /> Set default
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="quiet"
+                    className="ml-auto text-[hsl(var(--destructive))]"
+                    onClick={() => handleDelete(agent)}
+                  >
+                    <Trash2 size={12} /> Remove
+                  </Button>
+                </div>
+              )}
+            </article>
+          ))}
         </div>
       </Section>
 
       <Section
-        title="Configured application agents"
-        description="Agents active in this tenant workspace for handling inbound leads and scheduled outbound qualification calls."
+        title="Business-ready agent templates"
+        description="One-click voice agent playbooks pre-tuned for real estate, HVAC/plumbing, clinics, legal intake, and lead reactivation."
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search size={16} className="absolute left-3.5 top-[50%] -translate-y-[50%] text-[hsl(var(--muted-foreground))]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search agents by name, type, or voice…"
-              className="w-full rounded-md border border-[hsl(var(--input))] bg-[hsl(var(--background))] pl-10 pr-4 py-2.5 text-sm text-[hsl(var(--foreground))] placeholder-[hsl(var(--muted-foreground))] outline-none focus:border-[hsl(var(--primary))] focus:ring-1 focus:ring-[hsl(var(--primary))]"
-              data-testid="input-search-agents"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <Select
-              value={selectedLanguage}
-              onChange={(e) => setSelectedLanguage(e.target.value)}
-              data-testid="select-language"
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {templates.map((tpl) => (
+            <div
+              key={tpl.template_key}
+              className="flex flex-col justify-between rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"
             >
-              <option value="all">All languages</option>
-              <option value="English">English</option>
-              <option value="Spanish">Spanish</option>
-            </Select>
-            <Select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              data-testid="select-status"
-            >
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="paused">Paused</option>
-            </Select>
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[26%]">Agent</TableHead>
-                <TableHead className="w-[18%]">Business type</TableHead>
-                <TableHead className="w-[14%]">Languages</TableHead>
-                <TableHead className="w-[20%]">Voice configuration</TableHead>
-                <TableHead className="w-[10%]">Status</TableHead>
-                <TableHead className="w-[10%] text-right">Calls today</TableHead>
-                <TableHead className="w-[14%] text-right">Created</TableHead>
-                <TableHead className="w-[16%] text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredAgents.map((agent) => (
-                <TableRow key={agent.id} data-testid={`row-agent-${agent.name}`}>
-                  <TableCell className="w-[26%]">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[hsl(var(--primary))/0.10] text-[hsl(var(--primary))]">
-                        <Bot size={16} />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-[hsl(var(--foreground))]">{agent.name}</p>
-                        <div className="flex items-center gap-1.5 text-[11px] font-mono text-[hsl(var(--muted-foreground))]">
-                          <span>ID: {agent.id.slice(0, 16)}…</span>
-                          <button
-                            onClick={() => handleCopy(agent.id)}
-                            title="Copy agent ID"
-                            className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
-                          >
-                            <Copy size={11} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="w-[18%]">
-                    <p className="text-sm text-[hsl(var(--muted-foreground))] font-medium">{agent.businessType}</p>
-                  </TableCell>
-                  <TableCell className="w-[14%]">
-                    <div className="flex flex-wrap gap-1">
-                      {agent.languages.map((lang) => (
-                        <span key={lang} className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.4] px-2 py-0.5 text-[10px] text-[hsl(var(--muted-foreground))]">
-                          {lang}
-                        </span>
-                      ))}
-                    </div>
-                  </TableCell>
-                  <TableCell className="w-[20%]">
-                    <p className="font-medium text-[hsl(var(--foreground))]">{agent.voice}</p>
-                    <p className="mt-0.5 text-[11px] text-[hsl(var(--muted-foreground))]">{agent.voiceProvider}</p>
-                  </TableCell>
-                  <TableCell className="w-[10%]">
-                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold border ${agent.status === 'active' ? 'border-[#8fc7a8]/55 bg-[#eff7f2] text-[#2f6b49]' : 'border-[#e2e8f0]/55 bg-[#f8fafc] text-[#475569]'}`}>
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          agent.status === 'active'
-                            ? 'bg-[hsl(var(--success))]'
-                            : 'bg-[hsl(var(--muted-foreground))]'
-                        }`}
-                      />
-                      {agent.status === 'active' ? 'Active' : 'Paused'}
-                    </span>
-                  </TableCell>
-                  <TableCell className="w-[10%] text-right">
-                    <p className="font-mono text-xs font-semibold text-[hsl(var(--foreground))]">{agent.callsToday}</p>
-                  </TableCell>
-                  <TableCell className="w-[14%] text-right">
-                    <p className="text-[11px] font-mono text-[hsl(var(--muted-foreground))]">{agent.createdDate}</p>
-                  </TableCell>
-                  <TableCell className="w-[16%] text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <Link
-                        href={`/workspace/agent-builder?id=${agent.id}`}
-                        className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2.5 py-1 text-xs font-medium text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]"
-                        data-testid={`button-edit-agent-${agent.name}`}
-                      >
-                        Edit
-                      </Link>
-                      <button
-                        onClick={() => handleToggleStatus(agent.id)}
-                        className="rounded-md border border-[hsl(var(--border))] bg-[hsl(var(--card))] px-2.5 py-1 text-xs font-medium text-[hsl(var(--foreground))] hover:bg-[hsl(var(--muted))]"
-                        data-testid={`button-toggle-agent-${agent.name}`}
-                      >
-                        {agent.status === 'active' ? 'Pause' : 'Resume'}
-                      </button>
-                      <button
-                        onClick={() => handleCopy(agent.id)}
-                        className="rounded-md p-1.5 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--foreground))]" title="Copy config"
-                      >
-                        <Copy size={13} />
-                      </button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[hsl(var(--foreground))]">{tpl.name}</span>
+                  <Badge>{PROVIDER_LABELS[tpl.provider]}</Badge>
+                </div>
+                <p className="mt-1.5 text-xs leading-5 text-[hsl(var(--muted-foreground))]">
+                  {tpl.summary}
+                </p>
+              </div>
+              {can_manage && (
+                <div className="mt-4 pt-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => openFromTemplate(tpl)}
+                    data-testid={`button-use-template-${tpl.template_key}`}
+                  >
+                    <Sparkles size={12} /> Use template
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       </Section>
     </div>

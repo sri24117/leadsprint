@@ -15,6 +15,27 @@
       "when": 1793032780573,
       "tag": "0001_home_services_vertical",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795855000000,
+      "tag": "0002_market_readiness",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795941400000,
+      "tag": "0003_stage2_isolation",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796027800000,
+      "tag": "0004_agents_integrations_multibiz",
+      "breakpoints": true
     }
   ]
 }

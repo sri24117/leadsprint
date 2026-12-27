@@ -13,4 +13,5 @@ export const UserRole = {
   owner: 'owner',
   admin: 'admin',
   operator: 'operator',
+  viewer: 'viewer',
 } as const;

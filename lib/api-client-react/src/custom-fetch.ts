@@ -17,6 +17,43 @@ const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 
 let _baseUrl: string | null = null;
 let _authTokenGetter: AuthTokenGetter | null = null;
+const ACTIVE_BUSINESS_STORAGE_KEY = "leadsprint_active_business_id";
+let _activeBusinessId: string | null = null;
+
+function readStoredBusinessId(): string | null {
+  if (_activeBusinessId !== null) return _activeBusinessId;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const stored = window.localStorage.getItem(ACTIVE_BUSINESS_STORAGE_KEY);
+      if (stored && stored.trim()) {
+        _activeBusinessId = stored.trim();
+        return _activeBusinessId;
+      }
+    }
+  } catch {
+    // Ignore storage access errors in restricted iframes
+  }
+  return null;
+}
+
+export function getActiveBusinessId(): string | null {
+  return readStoredBusinessId();
+}
+
+export function setActiveBusinessId(businessId: string | null): void {
+  _activeBusinessId = businessId?.trim() || null;
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      if (_activeBusinessId) {
+        window.localStorage.setItem(ACTIVE_BUSINESS_STORAGE_KEY, _activeBusinessId);
+      } else {
+        window.localStorage.removeItem(ACTIVE_BUSINESS_STORAGE_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 /**
  * Set a base URL that is prepended to every relative request URL
@@ -347,6 +384,13 @@ export async function customFetch<T = unknown>(
 
   if (responseType === "json" && !headers.has("accept")) {
     headers.set("accept", DEFAULT_JSON_ACCEPT);
+  }
+
+  // Attach active business workspace header for multi-business switching
+  // (server verifies membership before scoping the request).
+  const activeBusinessId = readStoredBusinessId();
+  if (activeBusinessId && !headers.has("x-business-id")) {
+    headers.set("x-business-id", activeBusinessId);
   }
 
   // Attach bearer token when an auth getter is configured and no

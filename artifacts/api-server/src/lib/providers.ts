@@ -94,21 +94,33 @@ async function parseProviderResponse<T>(
   return parsed as T;
 }
 
+export interface RetellTenantOverrides {
+  apiKey?: string | null;
+  agentId?: string | null;
+  fromNumber?: string | null;
+}
+
 export async function startRetellCall(input: {
   toNumber: string;
   market: "US" | "IN";
   metadata: Record<string, string>;
   /** Fills the {{placeholders}} in the agent prompt for this call. */
   dynamicVariables?: Record<string, string>;
+  /** Per-tenant Retell overrides (caller ID, agent ID, encrypted API key). */
+  tenant?: RetellTenantOverrides;
 }): Promise<{ callId: string }> {
   const config = providerConfig().retell;
+  const tenantFrom = input.tenant?.fromNumber?.trim() || undefined;
+  const tenantAgent = input.tenant?.agentId?.trim() || undefined;
+  const tenantApiKey = input.tenant?.apiKey?.trim() || undefined;
   const fromNumber =
-    input.market === "IN"
+    tenantFrom ??
+    (input.market === "IN"
       ? config.fromNumberIN ?? config.fromNumber
-      : config.fromNumberUS ?? config.fromNumber;
+      : config.fromNumberUS ?? config.fromNumber);
   const values = requireValues("Retell", {
-    apiKey: config.apiKey,
-    agentId: config.agentId,
+    apiKey: tenantApiKey ?? config.apiKey,
+    agentId: tenantAgent ?? config.agentId,
     fromNumber,
   });
   const response = await fetch(`${config.apiUrl}/v2/create-phone-call`, {
@@ -142,15 +154,21 @@ export async function startRetellCall(input: {
   return { callId: body.call_id };
 }
 
-export function hasRetellConfigForMarket(market?: "US" | "IN"): boolean {
+export function hasRetellConfigForMarket(
+  market?: "US" | "IN",
+  tenant?: RetellTenantOverrides,
+): boolean {
   const config = providerConfig().retell;
+  const apiKey = tenant?.apiKey?.trim() || config.apiKey;
+  const agentId = tenant?.agentId?.trim() || config.agentId;
   const fromNumber =
-    market === "IN"
+    tenant?.fromNumber?.trim() ||
+    (market === "IN"
       ? config.fromNumberIN ?? config.fromNumber
       : market === "US"
         ? config.fromNumberUS ?? config.fromNumber
-        : config.fromNumberUS ?? config.fromNumberIN ?? config.fromNumber;
-  return Boolean(config.apiKey && config.agentId && fromNumber);
+        : config.fromNumberUS ?? config.fromNumberIN ?? config.fromNumber);
+  return Boolean(apiKey && agentId && fromNumber);
 }
 
 /**
@@ -304,15 +322,21 @@ export function verifyTwilioSignature(
 // version if this header is omitted — pin it explicitly everywhere.
 const CAL_API_VERSION = "2024-08-13";
 
+export interface CalTenantOverrides {
+  apiKey?: string | null;
+  eventTypeId?: string | null;
+}
+
 export async function getCalAvailability(input: {
   start: string;
   end: string;
   timeZone: string;
+  tenant?: CalTenantOverrides;
 }): Promise<unknown> {
   const config = providerConfig().calcom;
   const values = requireValues("Cal.com", {
-    apiKey: config.apiKey,
-    eventTypeId: config.eventTypeId,
+    apiKey: input.tenant?.apiKey?.trim() || config.apiKey,
+    eventTypeId: input.tenant?.eventTypeId?.trim() || config.eventTypeId,
   });
   const url = new URL(`${config.apiUrl}/slots`);
   url.searchParams.set("eventTypeId", values.eventTypeId);
@@ -333,11 +357,12 @@ export async function createCalBooking(input: {
   timeZone: string;
   attendee: { name: string; email: string; phoneNumber?: string };
   metadata: Record<string, string>;
+  tenant?: CalTenantOverrides;
 }): Promise<{ bookingId: string }> {
   const config = providerConfig().calcom;
   const values = requireValues("Cal.com", {
-    apiKey: config.apiKey,
-    eventTypeId: config.eventTypeId,
+    apiKey: input.tenant?.apiKey?.trim() || config.apiKey,
+    eventTypeId: input.tenant?.eventTypeId?.trim() || config.eventTypeId,
   });
   const response = await fetch(`${config.apiUrl}/bookings`, {
     method: "POST",

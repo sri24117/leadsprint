@@ -16,6 +16,8 @@ export interface Lead {
   phone: string;
   /** @nullable */
   email: string | null;
+  /** @nullable */
+  timezone: string | null;
   preferred_language: string;
   source: string;
   campaign: string;

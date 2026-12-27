@@ -177,23 +177,23 @@ export function LeadDetail({ id, onClose }: { id: string; onClose: () => void })
 
           <div className="grid gap-3 sm:grid-cols-4">
             <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.5] p-3">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Intent</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Intent</p>
               <p className="mt-1 font-mono text-xl font-bold text-[hsl(var(--foreground))]">{data.intent_score}</p>
             </div>
             <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.5] p-3">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Score</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Score</p>
               <div className="mt-1">
                 <Badge className={scoreTone(data.score)}>{data.score}</Badge>
               </div>
             </div>
             <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.5] p-3">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Status</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Status</p>
               <div className="mt-1">
                 <Badge className={statusTone(data.status)}>{data.status}</Badge>
               </div>
             </div>
             <div className="rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.5] p-3">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Last call</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-[hsl(var(--muted-foreground))]">Last call</p>
               <p className="mt-1 text-xs font-semibold text-[hsl(var(--foreground))]">
                 {data.last_call ? relativeTime(data.last_call) : 'Never'}
               </p>
@@ -245,7 +245,7 @@ export function LeadDetail({ id, onClose }: { id: string; onClose: () => void })
           </div>
 
           <section className="mt-8">
-            <h3 className="text-[10px] font-bold uppercase tracking-[.15em] text-[hsl(var(--muted-foreground))]">Lead context</h3>
+            <h3 className="text-xs font-bold uppercase tracking-[.15em] text-[hsl(var(--muted-foreground))]">Lead context</h3>
             <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
               <Info label="Phone" value={data.phone} />
               <Info label="Email" value={data.email || 'Not provided'} />
@@ -262,7 +262,7 @@ export function LeadDetail({ id, onClose }: { id: string; onClose: () => void })
                   {profile!.fields.map((field) =>
                     field.type === 'text' && !field.in_list ? (
                       <div key={field.key} className="col-span-2" data-testid={`field-${field.key}`}>
-                        <p className="text-[11px] font-semibold text-[hsl(var(--muted-foreground))]">{field.label}</p>
+                        <p className="text-xs font-semibold text-[hsl(var(--muted-foreground))]">{field.label}</p>
                         <p className="mt-1 whitespace-pre-wrap break-words font-medium text-[hsl(var(--foreground))]">{displayValue(data, field)}</p>
                       </div>
                     ) : (
@@ -280,9 +280,9 @@ export function LeadDetail({ id, onClose }: { id: string; onClose: () => void })
 
           {data.consent_evidence && (
             <section className="mt-7" data-testid="consent-evidence">
-              <h3 className="text-[10px] font-bold uppercase tracking-[.15em] text-[hsl(var(--muted-foreground))]">Consent wording</h3>
+              <h3 className="text-xs font-bold uppercase tracking-[.15em] text-[hsl(var(--muted-foreground))]">Consent wording</h3>
               <p className="mt-2 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.5] p-3 text-sm leading-6 text-[hsl(var(--foreground))]">{data.consent_evidence}</p>
-              <p className="mt-1 text-[11px] text-[hsl(var(--muted-foreground))]">{data.consent_detail}</p>
+              <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">{data.consent_detail}</p>
             </section>
           )}
 
@@ -339,7 +339,7 @@ export function LeadDetail({ id, onClose }: { id: string; onClose: () => void })
           </section>
 
           <section className="mt-6 rounded-lg border border-[hsl(var(--border))] bg-[hsl(var(--muted))/0.4] p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[.15em] text-[hsl(var(--muted-foreground))]">Next action</p>
+            <p className="text-xs font-bold uppercase tracking-[.15em] text-[hsl(var(--muted-foreground))]">Next action</p>
             <p className="mt-2 text-sm font-semibold text-[hsl(var(--foreground))]">{data.next_action || 'No next action set'}</p>
             <p className="mt-1 text-xs text-[hsl(var(--muted-foreground))]">Qualification: {data.qualification_status || 'Not reviewed'}</p>
           </section>
@@ -682,7 +682,7 @@ export default function LeadsPage() {
                     onClick={() => setSelected(lead.id)}
                     data-testid={`button-open-lead-${lead.id}`}
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--secondary))] font-mono text-[11px] font-bold text-[hsl(var(--primary))]">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--secondary))] font-mono text-xs font-bold text-[hsl(var(--primary))]">
                       {initials(lead.name)}
                     </span>
                     <span className="min-w-0">
@@ -910,7 +910,7 @@ export default function LeadsPage() {
                   className="w-full"
                   data-testid="input-add-lead-consent-source"
                 />
-                <span className="text-[11px] text-[hsl(var(--muted-foreground))]">
+                <span className="text-xs text-[hsl(var(--muted-foreground))]">
                   TCPA compliance requirement: records why this contact may be dialed.
                 </span>
               </div>
@@ -922,7 +922,7 @@ export default function LeadsPage() {
                 />
                 <div>
                   <span className="block text-xs font-semibold text-[hsl(var(--foreground))]">Call lead immediately</span>
-                  <span className="block text-[11px] text-[hsl(var(--muted-foreground))]">
+                  <span className="block text-xs text-[hsl(var(--muted-foreground))]">
                     Queues and starts the AI qualification call as soon as the lead is saved.
                   </span>
                 </div>

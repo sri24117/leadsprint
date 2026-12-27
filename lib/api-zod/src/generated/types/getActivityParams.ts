@@ -5,11 +5,14 @@
  * LeadSprint operator console API
  * OpenAPI spec version: 0.1.0
  */
+import type { GetActivityType } from './getActivityType';
 
 export type GetActivityParams = {
 /**
  * @minimum 1
- * @maximum 20
+ * @maximum 50
  */
 limit?: number;
+type?: GetActivityType;
+unresolved?: boolean;
 };

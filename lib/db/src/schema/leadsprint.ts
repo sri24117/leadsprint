@@ -41,6 +41,28 @@ export const businessesTable = pgTable("businesses", {
   // Exact wording the voice agent may use about cost (e.g. a diagnostic fee).
   // When unset the agent says a technician will confirm the cost.
   pricingPolicy: text("pricing_policy"),
+  // Per-tenant HMAC/API secret for POST /api/webhooks/intake so multiple pilot
+  // clients never share a single global secret. Stored hashed (SHA-256) and
+  // AES-256-GCM encrypted in DB; only a masked hint is returned on reads.
+  intakeWebhookSecret: text("intake_webhook_secret"),
+  intakeWebhookSecretHash: text("intake_webhook_secret_hash"),
+  intakeWebhookSecretHint: text("intake_webhook_secret_hint"),
+  intakeWebhookSecretUpdatedAt: timestamp("intake_webhook_secret_updated_at", { withTimezone: true }),
+  // Per-tenant telephony & calendar isolation so Client A and Client B never
+  // share an outbound caller ID, Retell agent, or Cal.com calendar/API key.
+  outboundFromNumber: text("outbound_from_number"),
+  calBookingUrl: text("cal_booking_url"),
+  retellApiKeyEncrypted: text("retell_api_key_encrypted"),
+  calApiKeyEncrypted: text("cal_api_key_encrypted"),
+  // Optional Clerk Organization ID for multi-user team workspaces.
+  clerkOrgId: text("clerk_org_id"),
+  // Plan tier, monthly voice minute cap, and Stripe billing state.
+  planTier: text("plan_tier").notNull().default("pilot"),
+  monthlyMinuteCap: integer("monthly_minute_cap").notNull().default(300),
+  enforceMinuteCap: boolean("enforce_minute_cap").notNull().default(true),
+  billingStatus: text("billing_status").notNull().default("active"),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
@@ -53,6 +75,19 @@ export const usersTable = pgTable("users", {
   role: text("role").notNull().default("owner"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
 });
+
+export const workspaceInvitationsTable = pgTable("workspace_invitations", {
+  id: text("id").primaryKey(),
+  businessId: text("business_id").notNull().references(() => businessesTable.id),
+  email: text("email").notNull(),
+  role: text("role").notNull().default("operator"),
+  invitedBy: text("invited_by").notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+}, (table) => ({
+  businessEmailUnique: uniqueIndex("workspace_invitations_business_email_unique").on(table.businessId, table.email),
+}));
 
 export const contactsTable = pgTable("contacts", {
   id: text("id").primaryKey(),
@@ -126,6 +161,8 @@ export const callsTable = pgTable("calls", {
   durationSeconds: integer("duration_seconds"),
   summary: text("summary").notNull().default("Call queued for the approved qualification script."),
   outcome: text("outcome").notNull().default("Queued"),
+  transcript: text("transcript"),
+  recordingUrl: text("recording_url"),
   transferred: boolean("transferred").notNull().default(false),
   booked: boolean("booked").notNull().default(false),
   errorState: text("error_state"),
@@ -163,6 +200,8 @@ export const activitiesTable = pgTable("activities", {
   type: text("type").notNull(),
   title: text("title").notNull(),
   detail: text("detail").notNull(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  resolvedBy: text("resolved_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -213,8 +252,63 @@ export const providerEventsTable = pgTable("provider_events", {
   providerEventUnique: uniqueIndex("provider_events_provider_external_unique").on(table.businessId, table.provider, table.externalEventId),
 }));
 
+export const businessMembershipsTable = pgTable("business_memberships", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  businessId: text("business_id").notNull().references(() => businessesTable.id),
+  role: text("role").notNull().default("owner"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  userBusinessUnique: uniqueIndex("business_memberships_user_business_unique").on(table.userId, table.businessId),
+}));
+
+export const businessAgentsTable = pgTable("business_agents", {
+  id: text("id").primaryKey(),
+  businessId: text("business_id").notNull().references(() => businessesTable.id),
+  name: text("name").notNull(),
+  roleType: text("role_type").notNull().default("speed_to_lead"),
+  provider: text("provider").notNull().default("retell"),
+  externalAgentId: text("external_agent_id"),
+  voiceId: text("voice_id"),
+  outboundFromNumber: text("outbound_from_number"),
+  language: text("language").notNull().default("en-US"),
+  status: text("status").notNull().default("active"),
+  isDefault: boolean("is_default").notNull().default(false),
+  routingSources: jsonb("routing_sources").$type<string[]>().notNull().default([]),
+  greetingScript: text("greeting_script").notNull().default(""),
+  systemPrompt: text("system_prompt").notNull().default(""),
+  qualificationQuestions: jsonb("qualification_questions").$type<string[]>().notNull().default([]),
+  escalationTrigger: text("escalation_trigger").notNull().default("Transfer to a human specialist when pricing, legal, or urgent safety topics come up."),
+  calEventTypeId: text("cal_event_type_id"),
+  maxAttempts: integer("max_attempts").notNull().default(2),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+export const businessIntegrationsTable = pgTable("business_integrations", {
+  id: text("id").primaryKey(),
+  businessId: text("business_id").notNull().references(() => businessesTable.id),
+  providerKey: text("provider_key").notNull(),
+  category: text("category").notNull(),
+  displayName: text("display_name").notNull(),
+  direction: text("direction").notNull().default("inbound"),
+  status: text("status").notNull().default("disconnected"),
+  webhookUrl: text("webhook_url"),
+  externalAccountId: text("external_account_id"),
+  configJson: jsonb("config_json").$type<Record<string, string | number | boolean>>().notNull().default({}),
+  secretEncrypted: text("secret_encrypted"),
+  secretHint: text("secret_hint"),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+}, (table) => ({
+  businessProviderUnique: uniqueIndex("business_integrations_business_provider_unique").on(table.businessId, table.providerKey),
+}));
+
 export const insertBusinessSchema = createInsertSchema(businessesTable);
 export const insertUserSchema = createInsertSchema(usersTable);
+export const insertWorkspaceInvitationSchema = createInsertSchema(workspaceInvitationsTable);
 export const insertContactSchema = createInsertSchema(contactsTable);
 export const insertLeadSchema = createInsertSchema(leadsTable);
 export const insertCallSchema = createInsertSchema(callsTable);
@@ -224,10 +318,17 @@ export const insertUsageSchema = createInsertSchema(usageTable);
 export const insertSuppressionSchema = createInsertSchema(suppressionsTable);
 export const insertWorkflowJobSchema = createInsertSchema(workflowJobsTable);
 export const insertProviderEventSchema = createInsertSchema(providerEventsTable);
+export const insertBusinessMembershipSchema = createInsertSchema(businessMembershipsTable);
+export const insertBusinessAgentSchema = createInsertSchema(businessAgentsTable);
+export const insertBusinessIntegrationSchema = createInsertSchema(businessIntegrationsTable);
 
 export type Business = z.infer<typeof insertBusinessSchema>;
 export type User = z.infer<typeof insertUserSchema>;
+export type WorkspaceInvitation = z.infer<typeof insertWorkspaceInvitationSchema>;
 export type Contact = z.infer<typeof insertContactSchema>;
 export type Lead = z.infer<typeof insertLeadSchema>;
 export type Call = z.infer<typeof insertCallSchema>;
 export type Appointment = z.infer<typeof insertAppointmentSchema>;
+export type BusinessMembership = z.infer<typeof insertBusinessMembershipSchema>;
+export type BusinessAgent = z.infer<typeof insertBusinessAgentSchema>;
+export type BusinessIntegration = z.infer<typeof insertBusinessIntegrationSchema>;

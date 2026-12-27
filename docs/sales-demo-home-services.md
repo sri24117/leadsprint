@@ -7,7 +7,7 @@ service visit is booked. Nothing here dials a real phone.
 ## 1. Boot it
 
 ```bash
-pnpm demo --vertical home_services
+npm run demo --vertical home_services
 ```
 
 This seeds **Frostline HVAC & Plumbing** (Austin, `America/Chicago`) on a fresh demo

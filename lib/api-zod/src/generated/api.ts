@@ -49,7 +49,7 @@ export const GetAuthMeResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "email": zod.string(),
-  "role": zod.enum(['owner', 'admin', 'operator'])
+  "role": zod.enum(['owner', 'admin', 'operator', 'viewer'])
 }),
   "business": zod.object({
   "id": zod.string(),
@@ -125,6 +125,8 @@ export const GetTodayResponse = zod.object({
   "type": zod.enum(['lead', 'call', 'booking', 'alert', 'import', 'intake', 'message', 'policy']),
   "title": zod.string(),
   "detail": zod.string(),
+  "resolved_at": zod.string().nullable(),
+  "resolved_by": zod.string().nullable(),
   "created_at": zod.string()
 }))
 })
@@ -134,12 +136,14 @@ export const GetTodayResponse = zod.object({
  * @summary Get recent operator activity
  */
 export const getActivityQueryLimitDefault = 8;
-export const getActivityQueryLimitMax = 20;
+export const getActivityQueryLimitMax = 50;
 
 
 
 export const GetActivityQueryParams = zod.object({
-  "limit": zod.coerce.number().min(1).max(getActivityQueryLimitMax).default(getActivityQueryLimitDefault)
+  "limit": zod.coerce.number().min(1).max(getActivityQueryLimitMax).default(getActivityQueryLimitDefault),
+  "type": zod.enum(['lead', 'call', 'booking', 'alert', 'import', 'intake', 'message', 'policy']).optional(),
+  "unresolved": zod.coerce.boolean().optional()
 })
 
 export const GetActivityResponseItem = zod.object({
@@ -147,9 +151,47 @@ export const GetActivityResponseItem = zod.object({
   "type": zod.enum(['lead', 'call', 'booking', 'alert', 'import', 'intake', 'message', 'policy']),
   "title": zod.string(),
   "detail": zod.string(),
+  "resolved_at": zod.string().nullable(),
+  "resolved_by": zod.string().nullable(),
   "created_at": zod.string()
 })
 export const GetActivityResponse = zod.array(GetActivityResponseItem)
+
+
+/**
+ * @summary Mark a message or activity item as resolved
+ */
+export const ResolveActivityParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ResolveActivityResponse = zod.object({
+  "id": zod.string(),
+  "type": zod.enum(['lead', 'call', 'booking', 'alert', 'import', 'intake', 'message', 'policy']),
+  "title": zod.string(),
+  "detail": zod.string(),
+  "resolved_at": zod.string().nullable(),
+  "resolved_by": zod.string().nullable(),
+  "created_at": zod.string()
+})
+
+
+/**
+ * @summary Reopen a resolved message or activity item
+ */
+export const ReopenActivityParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const ReopenActivityResponse = zod.object({
+  "id": zod.string(),
+  "type": zod.enum(['lead', 'call', 'booking', 'alert', 'import', 'intake', 'message', 'policy']),
+  "title": zod.string(),
+  "detail": zod.string(),
+  "resolved_at": zod.string().nullable(),
+  "resolved_by": zod.string().nullable(),
+  "created_at": zod.string()
+})
 
 
 /**
@@ -171,6 +213,7 @@ export const GetLeadsResponseItem = zod.object({
   "name": zod.string(),
   "phone": zod.string(),
   "email": zod.string().nullable(),
+  "timezone": zod.string().nullable(),
   "preferred_language": zod.string(),
   "source": zod.string(),
   "campaign": zod.string(),
@@ -235,6 +278,7 @@ export const ImportLeadsResponse = zod.object({
   "name": zod.string(),
   "phone": zod.string(),
   "email": zod.string().nullable(),
+  "timezone": zod.string().nullable(),
   "preferred_language": zod.string(),
   "source": zod.string(),
   "campaign": zod.string(),
@@ -282,6 +326,7 @@ export const GetLeadResponse = zod.object({
   "name": zod.string(),
   "phone": zod.string(),
   "email": zod.string().nullable(),
+  "timezone": zod.string().nullable(),
   "preferred_language": zod.string(),
   "source": zod.string(),
   "campaign": zod.string(),
@@ -334,6 +379,7 @@ export const UpdateLeadResponse = zod.object({
   "name": zod.string(),
   "phone": zod.string(),
   "email": zod.string().nullable(),
+  "timezone": zod.string().nullable(),
   "preferred_language": zod.string(),
   "source": zod.string(),
   "campaign": zod.string(),
@@ -384,6 +430,7 @@ export const SuppressLeadResponse = zod.object({
   "name": zod.string(),
   "phone": zod.string(),
   "email": zod.string().nullable(),
+  "timezone": zod.string().nullable(),
   "preferred_language": zod.string(),
   "source": zod.string(),
   "campaign": zod.string(),
@@ -432,6 +479,8 @@ export const GetCallsResponseItem = zod.object({
   "duration_seconds": zod.number().nullable(),
   "summary": zod.string(),
   "outcome": zod.string(),
+  "transcript": zod.string().nullable(),
+  "recording_url": zod.string().nullable(),
   "transferred": zod.boolean(),
   "booked": zod.boolean(),
   "error_state": zod.string().nullable()
@@ -458,6 +507,8 @@ export const StartCallResponse = zod.object({
   "duration_seconds": zod.number().nullable(),
   "summary": zod.string(),
   "outcome": zod.string(),
+  "transcript": zod.string().nullable(),
+  "recording_url": zod.string().nullable(),
   "transferred": zod.boolean(),
   "booked": zod.boolean(),
   "error_state": zod.string().nullable()
@@ -483,6 +534,8 @@ export const GetCallResponse = zod.object({
   "duration_seconds": zod.number().nullable(),
   "summary": zod.string(),
   "outcome": zod.string(),
+  "transcript": zod.string().nullable(),
+  "recording_url": zod.string().nullable(),
   "transferred": zod.boolean(),
   "booked": zod.boolean(),
   "error_state": zod.string().nullable()
@@ -509,6 +562,8 @@ export const RetryCallResponse = zod.object({
   "duration_seconds": zod.number().nullable(),
   "summary": zod.string(),
   "outcome": zod.string(),
+  "transcript": zod.string().nullable(),
+  "recording_url": zod.string().nullable(),
   "transferred": zod.boolean(),
   "booked": zod.boolean(),
   "error_state": zod.string().nullable()
@@ -611,16 +666,27 @@ export const GetBusinessSettingsResponse = zod.object({
   "qualification_questions": zod.array(zod.string()),
   "escalation_rules": zod.string(),
   "cal_event_type_id": zod.string().nullable(),
+  "cal_booking_url": zod.string().nullable(),
+  "cal_api_key_configured": zod.boolean(),
   "retell_agent_id": zod.string().nullable(),
+  "outbound_from_number": zod.string().nullable(),
+  "retell_api_key_configured": zod.boolean(),
   "notify_email": zod.string().nullable(),
   "service_area_zips": zod.array(zod.string()),
-  "pricing_policy": zod.string().nullable()
+  "pricing_policy": zod.string().nullable(),
+  "intake_webhook_secret_configured": zod.boolean(),
+  "intake_webhook_secret_hint": zod.string().nullable(),
+  "intake_webhook_secret_updated_at": zod.string().nullable()
 }))
 
 
 /**
  * @summary Update business configuration
  */
+export const updateBusinessSettingsBodyNameMax = 120;
+
+export const updateBusinessSettingsBodyEscalationRulesMax = 2000;
+
 export const updateBusinessSettingsBodyMaxCallAttemptsMax = 10;
 
 export const updateBusinessSettingsBodyNotifyEmailMax = 254;
@@ -630,15 +696,31 @@ export const updateBusinessSettingsBodyServiceAreaZipsMax = 200;
 
 export const updateBusinessSettingsBodyPricingPolicyMax = 500;
 
+export const updateBusinessSettingsBodyPhoneNumberMax = 40;
+
+export const updateBusinessSettingsBodyOutboundFromNumberMax = 40;
+
+export const updateBusinessSettingsBodyRetellAgentIdMax = 120;
+
+export const updateBusinessSettingsBodyRetellApiKeyMax = 256;
+
+export const updateBusinessSettingsBodyCalEventTypeIdMax = 120;
+
+export const updateBusinessSettingsBodyCalBookingUrlMax = 500;
+
+export const updateBusinessSettingsBodyCalApiKeyMax = 256;
+
 
 
 export const UpdateBusinessSettingsBody = zod.object({
+  "name": zod.string().min(1).max(updateBusinessSettingsBodyNameMax).optional(),
   "market": zod.enum(['US', 'IN']).optional(),
   "timezone": zod.string().optional(),
   "transfer_number": zod.string().optional(),
   "project_name": zod.string().optional(),
   "approved_faq": zod.string().optional(),
   "qualification_questions": zod.array(zod.string()).optional(),
+  "escalation_rules": zod.string().max(updateBusinessSettingsBodyEscalationRulesMax).optional(),
   "recording_disclosure": zod.boolean().optional(),
   "ai_disclosure": zod.boolean().optional(),
   "quiet_hours": zod.string().optional(),
@@ -646,7 +728,14 @@ export const UpdateBusinessSettingsBody = zod.object({
   "vertical": zod.enum(['real_estate', 'home_services']).optional(),
   "notify_email": zod.string().max(updateBusinessSettingsBodyNotifyEmailMax).nullish(),
   "service_area_zips": zod.array(zod.string().regex(updateBusinessSettingsBodyServiceAreaZipsItemRegExp)).max(updateBusinessSettingsBodyServiceAreaZipsMax).optional(),
-  "pricing_policy": zod.string().max(updateBusinessSettingsBodyPricingPolicyMax).nullish()
+  "pricing_policy": zod.string().max(updateBusinessSettingsBodyPricingPolicyMax).nullish(),
+  "phone_number": zod.string().max(updateBusinessSettingsBodyPhoneNumberMax).optional(),
+  "outbound_from_number": zod.string().max(updateBusinessSettingsBodyOutboundFromNumberMax).nullish(),
+  "retell_agent_id": zod.string().max(updateBusinessSettingsBodyRetellAgentIdMax).nullish(),
+  "retell_api_key": zod.string().max(updateBusinessSettingsBodyRetellApiKeyMax).nullish(),
+  "cal_event_type_id": zod.string().max(updateBusinessSettingsBodyCalEventTypeIdMax).nullish(),
+  "cal_booking_url": zod.string().max(updateBusinessSettingsBodyCalBookingUrlMax).nullish(),
+  "cal_api_key": zod.string().max(updateBusinessSettingsBodyCalApiKeyMax).nullish()
 })
 
 export const UpdateBusinessSettingsResponse = zod.object({
@@ -669,11 +758,238 @@ export const UpdateBusinessSettingsResponse = zod.object({
   "qualification_questions": zod.array(zod.string()),
   "escalation_rules": zod.string(),
   "cal_event_type_id": zod.string().nullable(),
+  "cal_booking_url": zod.string().nullable(),
+  "cal_api_key_configured": zod.boolean(),
   "retell_agent_id": zod.string().nullable(),
+  "outbound_from_number": zod.string().nullable(),
+  "retell_api_key_configured": zod.boolean(),
   "notify_email": zod.string().nullable(),
   "service_area_zips": zod.array(zod.string()),
-  "pricing_policy": zod.string().nullable()
+  "pricing_policy": zod.string().nullable(),
+  "intake_webhook_secret_configured": zod.boolean(),
+  "intake_webhook_secret_hint": zod.string().nullable(),
+  "intake_webhook_secret_updated_at": zod.string().nullable()
 }))
+
+
+/**
+ * @summary Generate or rotate this workspace's dedicated lead intake webhook secret
+ */
+export const RotateIntakeWebhookSecretResponse = zod.object({
+  "secret": zod.string(),
+  "hint": zod.string(),
+  "updated_at": zod.string(),
+  "business_id": zod.string(),
+  "webhook_path": zod.string()
+})
+
+
+/**
+ * @summary Exportable TCPA consent audit log for all contacts in this workspace
+ */
+export const GetConsentAuditResponse = zod.object({
+  "business_id": zod.string(),
+  "business_name": zod.string(),
+  "generated_at": zod.string(),
+  "total_contacts": zod.number(),
+  "valid_consent_count": zod.number(),
+  "revoked_count": zod.number(),
+  "unknown_count": zod.number(),
+  "records": zod.array(zod.object({
+  "contact_id": zod.string(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullable(),
+  "timezone": zod.string().nullable(),
+  "consent_status": zod.enum(['unknown', 'valid', 'revoked']),
+  "consent_source": zod.string().nullable(),
+  "consent_at": zod.string().nullable(),
+  "consent_evidence": zod.string().nullable(),
+  "suppressed_at": zod.string().nullable(),
+  "suppression_reason": zod.string().nullable(),
+  "lead_source": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary List workspace members and pending invitations
+ */
+export const GetTeamResponse = zod.object({
+  "business_id": zod.string(),
+  "business_name": zod.string(),
+  "clerk_org_id": zod.string().nullable(),
+  "current_user_role": zod.enum(['owner', 'admin', 'operator', 'viewer']),
+  "members": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['owner', 'admin', 'operator', 'viewer']),
+  "last_login_at": zod.string().nullable(),
+  "is_current_user": zod.boolean()
+})),
+  "invitations": zod.array(zod.object({
+  "id": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['owner', 'admin', 'operator', 'viewer']),
+  "status": zod.enum(['pending', 'accepted', 'revoked']),
+  "invited_by": zod.string(),
+  "created_at": zod.string()
+}))
+})
+
+
+/**
+ * @summary Invite a teammate to this workspace with a specific role
+ */
+export const inviteTeamMemberBodyEmailMax = 254;
+
+
+
+export const InviteTeamMemberBody = zod.object({
+  "email": zod.string().max(inviteTeamMemberBodyEmailMax),
+  "role": zod.enum(['admin', 'operator', 'viewer'])
+})
+
+export const InviteTeamMemberResponse = zod.object({
+  "id": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['owner', 'admin', 'operator', 'viewer']),
+  "status": zod.enum(['pending', 'accepted', 'revoked']),
+  "invited_by": zod.string(),
+  "created_at": zod.string()
+})
+
+
+/**
+ * @summary Revoke a pending workspace invitation
+ */
+export const RevokeTeamInvitationParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RevokeTeamInvitationResponse = zod.void()
+
+
+/**
+ * @summary Update a workspace member's role
+ */
+export const UpdateTeamMemberRoleParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateTeamMemberRoleBody = zod.object({
+  "role": zod.enum(['owner', 'admin', 'operator', 'viewer'])
+})
+
+export const UpdateTeamMemberRoleResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['owner', 'admin', 'operator', 'viewer']),
+  "last_login_at": zod.string().nullable(),
+  "is_current_user": zod.boolean()
+})
+
+
+/**
+ * @summary Remove a member from this workspace
+ */
+export const RemoveTeamMemberParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const RemoveTeamMemberResponse = zod.void()
+
+
+/**
+ * @summary Get workspace billing plan, minute cap, and monthly usage ledger
+ */
+export const GetBillingResponse = zod.object({
+  "plan_tier": zod.enum(['pilot', 'growth', 'scale']),
+  "billing_status": zod.enum(['active', 'trialing', 'past_due', 'canceled']),
+  "monthly_minute_cap": zod.number(),
+  "enforce_minute_cap": zod.boolean(),
+  "cap_reached": zod.boolean(),
+  "voice_minutes_used": zod.number(),
+  "minutes_remaining": zod.number(),
+  "overage_rate_per_minute": zod.number(),
+  "current_period_label": zod.string(),
+  "estimated_cost": zod.number(),
+  "stripe_configured": zod.boolean(),
+  "stripe_connected": zod.boolean(),
+  "can_manage_billing": zod.boolean(),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "period_label": zod.string(),
+  "period_start": zod.string(),
+  "period_end": zod.string(),
+  "voice_minutes": zod.number(),
+  "sms_count": zod.number(),
+  "booking_count": zod.number(),
+  "estimated_cost": zod.number()
+}))
+})
+
+
+/**
+ * @summary Update monthly voice minute cap and hard-stop enforcement
+ */
+export const updateBillingLimitsBodyMonthlyMinuteCapMin = 10;
+export const updateBillingLimitsBodyMonthlyMinuteCapMax = 50000;
+
+
+
+export const UpdateBillingLimitsBody = zod.object({
+  "monthly_minute_cap": zod.number().min(updateBillingLimitsBodyMonthlyMinuteCapMin).max(updateBillingLimitsBodyMonthlyMinuteCapMax).optional(),
+  "enforce_minute_cap": zod.boolean().optional()
+})
+
+export const UpdateBillingLimitsResponse = zod.object({
+  "plan_tier": zod.enum(['pilot', 'growth', 'scale']),
+  "billing_status": zod.enum(['active', 'trialing', 'past_due', 'canceled']),
+  "monthly_minute_cap": zod.number(),
+  "enforce_minute_cap": zod.boolean(),
+  "cap_reached": zod.boolean(),
+  "voice_minutes_used": zod.number(),
+  "minutes_remaining": zod.number(),
+  "overage_rate_per_minute": zod.number(),
+  "current_period_label": zod.string(),
+  "estimated_cost": zod.number(),
+  "stripe_configured": zod.boolean(),
+  "stripe_connected": zod.boolean(),
+  "can_manage_billing": zod.boolean(),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "period_label": zod.string(),
+  "period_start": zod.string(),
+  "period_end": zod.string(),
+  "voice_minutes": zod.number(),
+  "sms_count": zod.number(),
+  "booking_count": zod.number(),
+  "estimated_cost": zod.number()
+}))
+})
+
+
+/**
+ * @summary Create a Stripe Checkout session for a subscription plan
+ */
+export const CreateBillingCheckoutBody = zod.object({
+  "plan_tier": zod.enum(['pilot', 'growth', 'scale'])
+})
+
+export const CreateBillingCheckoutResponse = zod.object({
+  "url": zod.string()
+})
+
+
+/**
+ * @summary Create a Stripe Customer Portal session
+ */
+export const CreateBillingPortalResponse = zod.object({
+  "url": zod.string()
+})
 
 
 /**
@@ -728,5 +1044,11 @@ export const ReceiveTwilioStatusResponse = zod.void()
  * @summary Receive a signed Cal.com booking event
  */
 export const ReceiveCalcomEventResponse = zod.void()
+
+
+/**
+ * @summary Receive a signed Stripe billing webhook event
+ */
+export const ReceiveStripeWebhookResponse = zod.unknown()
 
 

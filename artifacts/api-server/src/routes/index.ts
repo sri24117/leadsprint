@@ -9,7 +9,7 @@ import leadsprintRouter, {
 import webhooksRouter from "./webhooks";
 import cronRouter from "./cron";
 import agentRouter from "./agent";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, resolveVerifiedBusinessForUser } from "../middlewares/auth";
 import { getClerkProxyHost } from "../middlewares/clerkProxyMiddleware";
 import { logger } from "../lib/logger";
 
@@ -55,9 +55,16 @@ if (demoAuthEnabled) {
     "LEADSPRINT_DEMO_AUTH is enabled: the operator console API is UNAUTHENTICATED " +
       "and every request is treated as the seeded demo operator. Local use only.",
   );
-  router.use((req, _res, next) => {
+  router.use(async (req, _res, next) => {
+    const resolved = await resolveVerifiedBusinessForUser({
+      userId: DEMO_USER_ID,
+      defaultBusinessId: DEMO_BUSINESS_ID,
+      defaultRole: "owner",
+      requestedBusinessId: req.header("x-business-id")?.trim() || undefined,
+    });
     req.leadSprintUserId = DEMO_USER_ID;
-    req.leadSprintBusinessId = DEMO_BUSINESS_ID;
+    req.leadSprintBusinessId = resolved.businessId;
+    req.leadSprintUserRole = resolved.role;
     next();
   });
 } else {

@@ -21,6 +21,8 @@ export type PolicyBlockReason =
   | "location_unknown"
   | "quiet_hours"
   | "attempt_limit"
+  | "billing_paused"
+  | "minute_cap_reached"
   | "kill_switch";
 
 export interface PolicyDecision {
@@ -33,6 +35,10 @@ export interface PolicyBusinessInput {
   timezone: string;
   quietHours: string | null | undefined;
   maxCallAttempts: number;
+  billingStatus?: string | null;
+  monthlyMinuteCap?: number | null;
+  enforceMinuteCap?: boolean;
+  usedMinutesThisMonth?: number;
 }
 
 export interface PolicyContactInput {
@@ -224,6 +230,27 @@ export function evaluateCallPolicy(input: {
       allowed: false,
       reason: "attempt_limit",
       message: `Maximum call attempts (${business.maxCallAttempts}) already reached for this lead.`,
+    };
+  }
+
+  if (business.billingStatus === "past_due" || business.billingStatus === "canceled") {
+    return {
+      allowed: false,
+      reason: "billing_paused",
+      message: `Outbound calling is paused because workspace billing is ${business.billingStatus.replace("_", " ")}.`,
+    };
+  }
+
+  if (
+    business.enforceMinuteCap &&
+    typeof business.monthlyMinuteCap === "number" &&
+    business.monthlyMinuteCap > 0 &&
+    (business.usedMinutesThisMonth ?? 0) >= business.monthlyMinuteCap
+  ) {
+    return {
+      allowed: false,
+      reason: "minute_cap_reached",
+      message: `Monthly voice minute cap (${business.monthlyMinuteCap} mins) reached. Raise the cap or disable hard-stop in Billing to resume dialing.`,
     };
   }
 

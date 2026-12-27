@@ -21,9 +21,9 @@ workflow defined in [pilot-scope.md](pilot-scope.md).
 
 ## Release checks
 
-1. Deploy the reviewed commit using [coolify-deploy.md](coolify-deploy.md).
+1. Deploy the reviewed commit using [deploy-coolify.md](deploy-coolify.md).
    Keep production demo auth and seeding off; use one replica and a real database.
-2. Run `pnpm pilot:preflight https://your-domain` from a separate machine.
+2. Run `npm run pilot:preflight -- https://your-domain` from a separate machine.
    It must pass TLS and report `database: ok`, `auth: clerk`, and `mode: live`.
    The pilot needs Retell, Cal.com and signed intake; Twilio is optional.
    Confirm an operator can sign in and that another workspace's data is hidden.
@@ -52,5 +52,5 @@ above have passed on the deployed commit.
 
 If the public browser reports an untrusted certificate, stop at the HTTPS
 configuration in Coolify/your DNS provider. Do not bypass the warning or run
-the controlled call until the same domain passes `pnpm pilot:preflight` from
+the controlled call until the same domain passes `npm run pilot:preflight --` from
 an external machine.

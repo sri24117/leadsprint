@@ -212,21 +212,23 @@ export async function seedHomeServicesDemo(db: Database, ids: { businessId: stri
     })
     .onConflictDoNothing();
 
+  const idSuffix = businessId === "business_demo" ? "" : `_${businessId}`;
+
   await db
     .insert(activitiesTable)
     .values([
-      { id: "activity_import", businessId, type: "import", title: "5 leads received", detail: "Spring AC tune-up · Facebook lead ads + website", createdAt: new Date(now.getTime() - 60 * 60 * 1000) },
-      { id: "activity_emergency", businessId, type: "alert", title: "Emergency lead: Jordan Blake", detail: "Burst pipe · owner emailed · assistant calling now", createdAt: new Date(now.getTime() - 2 * 60 * 1000) },
-      { id: "activity_call", businessId, type: "call", title: "Marisol Vega qualified", detail: "AC not cooling · in service area · booked", createdAt: new Date(now.getTime() - 36 * 60 * 1000) },
-      { id: "activity_booking", businessId, type: "booking", title: "Service visit booked", detail: "Tomorrow 9:00 AM–12:00 PM · Cal.com verified", createdAt: new Date(now.getTime() - 35 * 60 * 1000) },
-      { id: "activity_area", businessId, type: "intake", title: "Tom Becker is outside the service area", detail: "ZIP 10001 is not in this business's service area, so no call was placed.", createdAt: new Date(now.getTime() - 50 * 60 * 1000) },
+      { id: `activity_import${idSuffix}`, businessId, type: "import", title: "5 leads received", detail: "Spring AC tune-up · Facebook lead ads + website", createdAt: new Date(now.getTime() - 60 * 60 * 1000) },
+      { id: `activity_emergency${idSuffix}`, businessId, type: "alert", title: "Emergency lead: Jordan Blake", detail: "Burst pipe · owner emailed · assistant calling now", createdAt: new Date(now.getTime() - 2 * 60 * 1000) },
+      { id: `activity_call${idSuffix}`, businessId, type: "call", title: "Marisol Vega qualified", detail: "AC not cooling · in service area · booked", createdAt: new Date(now.getTime() - 36 * 60 * 1000) },
+      { id: `activity_booking${idSuffix}`, businessId, type: "booking", title: "Service visit booked", detail: "Tomorrow 9:00 AM–12:00 PM · Cal.com verified", createdAt: new Date(now.getTime() - 35 * 60 * 1000) },
+      { id: `activity_area${idSuffix}`, businessId, type: "intake", title: "Tom Becker is outside the service area", detail: "ZIP 10001 is not in this business's service area, so no call was placed.", createdAt: new Date(now.getTime() - 50 * 60 * 1000) },
     ])
     .onConflictDoNothing();
 
   await db
     .insert(usageTable)
     .values({
-      id: "usage_demo",
+      id: `usage_demo${idSuffix}`,
       businessId,
       periodStart: new Date(now.getFullYear(), now.getMonth(), 1),
       periodEnd: new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59),
